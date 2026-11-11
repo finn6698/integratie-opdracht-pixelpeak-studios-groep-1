@@ -1,0 +1,54 @@
+# Secrets en omgevingsbestanden 
+.env
+.env.*
+*.env
+!.env.example
+secrets/
+*.secret
+
+# Sleutels en certificaten
+*.key
+*.pem
+*.p12
+id_rsa*
+id_ed25519*
+
+# Tailscale en Authentik-staat
+*.authkey
+tailscaled.state
+media01/authentik/media/
+
+# Docker-volumes, data en logs
+**/data/
+**/logs/
+*.log
+
+# Media en Minecraft
+*.mp4
+*.mkv
+*.avi
+world/
+world_nether/
+world_the_end/
+game01/world-map/site/
+
+# VM-images, back-ups en archieven
+*.iso
+*.qcow2
+*.img
+*.vma
+*.vma.zst
+*.tar
+*.tar.gz
+*.zip
+backup/
+
+# Bewijsmateriaal waar nog gevoelige gegevens op staan
+screenshots-raw/
+
+# Editors en besturingssysteem
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
