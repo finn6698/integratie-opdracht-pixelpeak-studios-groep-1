@@ -13,7 +13,7 @@
   /
 
   #### 2026-11-11 – Delmar Ramcic – github repo en virtual machines
-- **Gedaan:
+- **Gedaan:**
       overview.md gemaakt, resource-budget.md gemaakt, .gitignore aangemaakt en gemaakt, risk-register.md gemaakt en de 3 vm's aangemaakt op de proxmox vm en debian geinstalleerd op ze alle 3.
 - **Misliep / geleerd:**
       Hoe ik vm's op een andere vm installeer, opstart en debian op installeers
