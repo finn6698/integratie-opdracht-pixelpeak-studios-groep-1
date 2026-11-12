@@ -18,3 +18,14 @@ Name             Type     Status     Total (KiB)      Used (KiB) Available (KiB)
 local             dir     active        62652544          774784        61877760    1.24%
 local-zfs     zfspool     active        69469464         7591624        61877840   10.93%
 ```
+
+
+## MGT-01: SSH enkel met sleutel, geen root, enkel groep sshadmins
+
+| ID | Datum | Uitvoerder | Actie | Verwacht | Werkelijk | Status | Bewijs |
+|----|-------|-----------|-------|----------|-----------|--------|--------|
+| MGT-01 | 2026-11-12 | Delmar | `ssh -i ~/.ssh/id_ed25519_pixelpeak ppadmin@10.20.27.10x` | login lukt zonder wachtwoord | <invullen> | <PASS/FAIL> | <screenshot of uitvoer> |
+| MGT-01 | 2026-11-12 | Delmar | `ssh -o PubkeyAuthentication=no ppadmin@10.20.27.10x` | Permission denied (publickey) | <invullen> | <PASS/FAIL> | <screenshot of uitvoer> |
+| MGT-01 | 2026-11-12 | Delmar | `ssh root@10.20.27.10x` | geweigerd | <invullen> | <PASS/FAIL> | <screenshot of uitvoer> |
+
+Herhaal voor edge01 (.101), media01 (.102) en game01 (.103). Controle van de actieve config: `sudo sshd -T | grep -Ei 'permitrootlogin|passwordauth|allowgroups'`.
