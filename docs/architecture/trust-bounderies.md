@@ -1,6 +1,6 @@
 # Trust boundaries
 
-![Trust boundaries](trust-boundaries.png)
+![Trust boundaries](trust-bounderies.png)
 
 | ID | Grens | Enforcement point |
 |----|-------|-------------------|
