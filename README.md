@@ -41,4 +41,79 @@ Volledig schema en trust boundaries: [docs/architecture/overview.md](docs/archit
 
 ## Toegangspatronen
 
-|
+| Dienst | Hostname | Beveiliging |
+| --- | --- | --- |
+| Jellyfin | `jellyfin.pixelpeak.test` | Traefik + Authentik OIDC + groep `pp-media-users` |
+| Authentik | `auth.pixelpeak.test` | login- en enrollmentflows; beheer alleen IT |
+| Adminapp | `admin.pixelpeak.test` | forward auth + `pp-it-admins` + TOTP |
+| Uitnodigingspagina | `join.pixelpeak.test` | publiek, geen login; backend alleen via edge01 |
+| Wereldkaart | `map.pixelpeak.test` | forward auth + `pp-map-viewers` |
+| Minecraft | `minecraft.pixelpeak.test:25565` | lab rechtstreeks; extern alleen Tailscale-groep; whitelist |
+
+## Repository
+
+| Map / bestand | Inhoud |
+| --- | --- |
+| `docs/architecture/` | overzicht, resourcebudget, beslissingen (ADR's) |
+| `docs/network/` | IP-plan, zones en toegangsregelmatrix |
+| `docs/access/` | Tailscale-policy, reverse proxy, identity-matrix, enrollment-lifecycle |
+| `docs/operations/` | installatierunbook, incidentrapport |
+| `docs/testing/` | acceptatietests, risicoregister |
+| `docs/process-log.md` | procesdossier: hoe de oplossing stap voor stap ontstond |
+| `proxmox/` | VM-inventaris en netwerkplan |
+| `edge01/`, `media01/`, `game01/` | Compose-bestanden en configuratie per VM |
+| `scripts/` | installatie- en hulpscripts |
+| `.env.example` | alle variabelen, zonder echte waarden |
+
+## Deployen
+
+Per VM (voorbeeld media01):
+
+```bash
+git clone <repo-url> ~/pixelpeak
+cd ~/pixelpeak/media01
+cp ../.env.example .env      # alleen de media01-variabelen invullen
+chmod 600 .env
+docker compose up -d
+docker compose ps
+```
+
+Volledige installatie vanaf een lege VM: [docs/operations/installation-runbook.md](docs/operations/installation-runbook.md)
+
+## Waar vind ik...
+
+| Vraag | Document |
+| --- | --- |
+| Welke adressen en poorten? | [ip-plan.md](docs/network/ip-plan.md) |
+| Wie mag wat bereiken, en waar wordt dat afgedwongen? | [zones-access-matrix.md](docs/network/zones-access-matrix.md) |
+| Welke groep krijgt welke dienst? | [identity-access-matrix.md](docs/access/identity-access-matrix.md) |
+| Is alles getest? | [acceptance-tests.md](docs/testing/acceptance-tests.md) |
+| Waarom deze keuze? | [decisions/](docs/architecture/decisions/) |
+| Wat liep er mis en hoe losten we het op? | [process-log.md](docs/process-log.md), [incident-report.md](docs/operations/incident-report.md) |
+| Welke risico's blijven er? | [risk-register.md](docs/testing/risk-register.md) |
+
+## Secrets
+
+Niets van het volgende staat in deze repo of in screenshots: wachtwoorden, Tailscale auth keys, Authentik-uitnodigingslinks of -tokens, OIDC client secrets, cookies, TOTP-seeds of -codes, ongeredigeerde publieke IP's, mediabestanden.
+Echte waarden staan in lokale `.env`-bestanden op de VM's en in de wachtwoordmanager van het team. Belandt er toch een secret in Git: intrekken, vervangen en documenteren als incident.
+
+## Mijlpalen
+
+| Week | Mijlpaal | Tag | Status |
+| --- | --- | --- | --- |
+| 1 | baseline en projectcharter | `week-01` | ☐ |
+| 2 | VM- en netwerkbasis | `week-02` | ☐ |
+| 3 | securityarchitectuur | `week-03` | ☐ |
+| 4 | beheer en baselinebeveiliging | `week-04` | ☐ |
+| 5 | VPN-baseline | `week-05` | ☐ |
+| 6 | directe game access | `week-06` | ☐ |
+| 7 | VPN-securityanalyse | `week-07` | ☐ |
+| 8 | diensten via reverse proxy | `week-08` | ☐ |
+| 9 | centrale identiteit | `week-09` | ☐ |
+| 10 | identity-aware toegang | `week-10` | ☐ |
+| 11 | finale integratie | `week-11` | ☐ |
+| 12 | verdediging | `final` | ☐ |
+
+## Slotvraag
+
+Waarom hebben de uitnodigingspagina, Jellyfin, de wereldkaart en Minecraft verschillende beveiligingslagen nodig, en hoe voorkomen we dat registratie, VPN, proxy of login te veel vertrouwen geeft? → [docs/final-answer.md](docs/final-answer.md)
