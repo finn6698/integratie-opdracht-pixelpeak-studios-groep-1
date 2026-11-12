@@ -20,12 +20,47 @@ local-zfs     zfspool     active        69469464         7591624        61877840
 ```
 
 
-## MGT-01: SSH enkel met sleutel, geen root, enkel groep sshadmins
+# MGT-01: SSH enkel met sleutel, geen root, enkel groep sshadmins
 
-| ID | Datum | Uitvoerder | Actie | Verwacht | Werkelijk | Status | Bewijs |
-|----|-------|-----------|-------|----------|-----------|--------|--------|
-| MGT-01 | 2026-11-12 | Delmar | `ssh -i ~/.ssh/id_ed25519_pixelpeak ppadmin@10.20.27.10x` | login lukt zonder wachtwoord | <invullen> | <PASS/FAIL> | <screenshot of uitvoer> |
-| MGT-01 | 2026-11-12 | Delmar | `ssh -o PubkeyAuthentication=no ppadmin@10.20.27.10x` | Permission denied (publickey) | <invullen> | <PASS/FAIL> | <screenshot of uitvoer> |
-| MGT-01 | 2026-11-12 | Delmar | `ssh root@10.20.27.10x` | geweigerd | <invullen> | <PASS/FAIL> | <screenshot of uitvoer> |
+Uitvoerder: Delmar · Datum: 2026-11-12 · Vanaf: 10.21.2.100 (ADMIN_IPS)
 
-Herhaal voor edge01 (.101), media01 (.102) en game01 (.103). Controle van de actieve config: `sudo sshd -T | grep -Ei 'permitrootlogin|passwordauth|allowgroups'`.
+| ID | VM | Actie | Verwacht | Werkelijk | Status | Bewijs |
+|----|----|-------|----------|-----------|--------|--------|
+| MGT-01 | edge01 (10.20.27.101) | `ssh -i ~/.ssh/id_ed25519_pixelpeak ppadmin@10.20.27.101` | login lukt zonder wachtwoord | login lukt | PASS | ../evidence/MGT-01-edge01.png |
+| MGT-01 | edge01 | `ssh -o PubkeyAuthentication=no ppadmin@10.20.27.101` | Permission denied (publickey) | Permission denied (publickey) | PASS | ../evidence/MGT-01-edge01.png |
+| MGT-01 | edge01 | `ssh root@10.20.27.101` | geweigerd | Permission denied (publickey) | PASS | ../evidence/MGT-01-edge01.png |
+| MGT-01 | media01 (10.20.27.102) | `ssh -i ~/.ssh/id_ed25519_pixelpeak ppadmin@10.20.27.102` | login lukt zonder wachtwoord | login lukt | PASS | ../evidence/MGT-01-media01.png |
+| MGT-01 | media01 | `ssh -o PubkeyAuthentication=no ppadmin@10.20.27.102` | Permission denied (publickey) | Permission denied (publickey) | PASS | ../evidence/MGT-01-media01.png |
+| MGT-01 | media01 | `ssh root@10.20.27.102` | geweigerd | Permission denied (publickey) | PASS | ../evidence/MGT-01-media01.png |
+| MGT-01 | game01 (10.20.27.103) | `ssh -i ~/.ssh/id_ed25519_pixelpeak ppadmin@10.20.27.103` | login lukt zonder wachtwoord | login lukt | PASS | ../evidence/MGT-01-game01.png |
+| MGT-01 | game01 | `ssh -o PubkeyAuthentication=no ppadmin@10.20.27.103` | Permission denied (publickey) | Permission denied (publickey) | PASS | ../evidence/MGT-01-game01.png |
+| MGT-01 | game01 | `ssh root@10.20.27.103` | geweigerd | Permission denied (publickey) | PASS | ../evidence/MGT-01-game01.png |
+
+## Bewijs: SSH-tests per VM
+
+### edge01
+![MGT-01 edge01](../evidence/MGT-01-edge01.png)
+
+### media01
+![MGT-01 media01](../evidence/MGT-01-media01.png)
+
+### game01
+![MGT-01 game01](../evidence/MGT-01-game01.png)
+
+## Actieve configuratie
+Controle met `sudo sshd -T | grep -Ei 'permitrootlogin|passwordauth|kbdinteractive|allowgroups'`. Op alle drie de VM's:
+```
+permitrootlogin no
+passwordauthentication no
+kbdinteractiveauthentication no
+allowgroups sshadmins
+```
+
+### edge01
+![sshd -T edge01](../evidence/MGT-01-sshd-T-edge01.png)
+
+### media01
+![sshd -T media01](../evidence/MGT-01-sshd-T-media01.png)
+
+### game01
+![sshd -T game01](../evidence/MGT-01-sshd-T-game01.png)
