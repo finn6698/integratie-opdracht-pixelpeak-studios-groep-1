@@ -8,7 +8,6 @@ Meerdere teamleden beheren edge01, media01 en game01. Toegang gebeurt enkel met 
 
 ## Beslissing
 Één beheeraccount `ppadmin` op elke VM, met een eigen publieke sleutel per teamlid in `~/.ssh/authorized_keys`. Elk teamlid gebruikt een eigen sleutelpaar, zodat een sleutel individueel kan worden ingetrokken. Alleen `ppadmin` zit in `sshadmins`.
-<!-- Kies je in plaats daarvan een eigen account per persoon, pas deze sectie dan aan. -->
 
 ## Motivatie
 - Eenvoudig te beheren op drie VM's met een klein team.
