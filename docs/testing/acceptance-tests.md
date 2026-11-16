@@ -75,3 +75,16 @@ allowgroups sshadmins
 | 1 | `edge01` | `10.20.27.102:22` | `nc -vz -w3 10.20.27.102 22` | `nc: connect to 10.20.27.102 port 22 (tcp) timed out: Operation now in progress` | Geslaagd (geblokkeerd) |
 | 2 | `edge01` | `10.20.27.103:22` | `nc -vz -w3 10.20.27.103 22` | `nc: connect to 10.20.27.103 port 22 (tcp) timed out: Operation now in progress` | Geslaagd (geblokkeerd) |
 | 3 | `media01` | `10.20.27.101:22` | `nc -vz -w3 10.20.27.101 22` | `10.20.27.101: inverse host lookup failed: Unknown host` <br> `(UNKNOWN) [10.20.27.101] 22 (ssh) : Connection timed out` | Geslaagd (geblokkeerd) |
+
+
+### SEC-01: Bereikbaarheid Docker-poort 8082 (`media01`)
+
+Uitvoerder: Delmar · Datum: 2026-11-16 · Vanaf: Delmar & `media01` (`10.20.27.102`)
+
+| ID | VM | Actie | Verwacht | Werkelijk | Status | Bewijs |
+| --- | --- | --- | --- | --- | --- | --- |
+| SEC-01 | media01 (10.20.27.102) | `curl -I http://10.20.27.102:8082` (lokaal op `media01`) | `HTTP/1.1 200 OK` | `HTTP/1.1 200 OK` | PASS | `../evidence/SEC-01-docker-prerouting1.png` |
+| SEC-01 | media01 (10.20.27.102) | `curl -I --max-time 3 http://10.20.27.102:8082` (vanaf `Delmar`) | `Connection timed out` (geblokkeerd door firewall/ACL) | `curl: (28) Connection timed out after 3002 milliseconds` | PASS | `../evidence/SEC-01-docker-prerouting2.png` |
+
+![SEC-01-docker-prerouting1](../evidence/SEC-01-docker-prerouting1.png)
+![SEC-01-docker-prerouting2](../evidence/SEC-01-docker-prerouting2.png)
