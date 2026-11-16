@@ -64,3 +64,14 @@ allowgroups sshadmins
 
 ### game01
 ![sshd -T game01](../evidence/MGT-01-sshd-T-game01.png)
+
+
+
+
+# Acceptatietests – Netwerk- & Firewallvalidatie
+
+| Test # | Bron | Doel | Exacte opdracht | Exacte uitvoer | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `edge01` | `10.20.27.102:22` | `nc -vz -w3 10.20.27.102 22` | `nc: connect to 10.20.27.102 port 22 (tcp) timed out: Operation now in progress` | Geslaagd (geblokkeerd) |
+| 2 | `edge01` | `10.20.27.103:22` | `nc -vz -w3 10.20.27.103 22` | `nc: connect to 10.20.27.103 port 22 (tcp) timed out: Operation now in progress` | Geslaagd (geblokkeerd) |
+| 3 | `media01` | `10.20.27.101:22` | `nc -vz -w3 10.20.27.101 22` | `10.20.27.101: inverse host lookup failed: Unknown host` <br> `(UNKNOWN) [10.20.27.101] 22 (ssh) : Connection timed out` | Geslaagd (geblokkeerd) |
