@@ -23,5 +23,6 @@ services:
       - mc-data:/data
     mem_limit: 2560m
     cpus: 1.5
+
 volumes:
   mc-data:
