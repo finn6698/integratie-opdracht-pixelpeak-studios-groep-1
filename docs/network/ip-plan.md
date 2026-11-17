@@ -27,9 +27,9 @@
 
 | Node | Tag | Tailscale-IP | Variabele |
 | --- | --- | --- | --- |
-| edge01 | tag:edge | 100.x.y.z | `EDGE_TS_IP` |
-| media01 | tag:media | 100.x.y.z | `MEDIA_TS_IP` |
-| game01 | tag:game | 100.x.y.z | `GAME_TS_IP` |
+| edge01 | tag:edge | 100.x.y.z | 100.66.30.11 |
+| media01 | tag:media | 100.x.y.z | 100.103.158.2 |
+| game01 | tag:game | 100.x.y.z | 100.111.224.124 |
 
 ## Hostnames (pixelpeak.test)
 
