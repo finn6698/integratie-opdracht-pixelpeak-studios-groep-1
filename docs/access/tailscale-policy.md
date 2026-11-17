@@ -37,3 +37,14 @@ De standaardregel "allow all" en de standaardblokken `grants` en `ssh` zijn verw
 - Het gedeelde account (owner) beheert het tailnet en zit bewust niet in `group:it-admins`.
 
  
+ ## Testidentiteiten
+
+| Rol | Tailscale-identiteit | Groep | Device | Gebruikt voor |
+| --- | --- | --- | --- | --- |
+| IT-admin | teamlid A (eigen account) | group:it-admins | laptop A | MGT-01, SSH-tests |
+| IT-admin | teamlid B (eigen account) | group:it-admins | laptop B | MGT-01 |
+| media-user | media-test (testaccount) | – | laptop A, profiel via `tailscale switch` | VPN-01, VPN-03 |
+| playtester | player-test (testaccount) | group:mc-players | laptop A, profiel via `tailscale switch` | VPN-02, VPN-04, MC-01 |
+
+- Owner-account: alleen break-glass, niet voor dagelijks werk.
+- Bij elke test staat de output van `tailscale status` in het bewijs, zodat zichtbaar is welke identiteit actief was.
