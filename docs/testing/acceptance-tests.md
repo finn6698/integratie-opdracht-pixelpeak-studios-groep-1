@@ -124,5 +124,69 @@ Dit document bevat de uitgevoerde acceptatietests en het visuele bewijs voor de 
 
 ---
 
-## Opmerkingen
-- De volledige **VPN-04** test (waarbij testaccounts `media-user` en `playtester` expliciet worden geweigerd op niet-toegestane poorten/nodes) wordt afgerond zodra de testidentiteiten door B zijn aangemaakt.
+### VPN-03 – media-only gebruiker bereikt Minecraft niet
+
+- Datum / uitvoerder: 2026-11-17 / Finn
+- Identiteit: media-test (via `tailscale switch`)
+- Preconditie: media-test zit niet in `group:mc-players`; Minecraft draait nog niet
+- Actie: `nc -vz -w3 <GAME_TS_IP> 25565`
+- Verwacht: time-out (geblokkeerd door Tailscale-ACL)
+- Werkelijk: time-out
+- Status: PASS (herhalen in week 6 als Minecraft draait)
+- Bewijs:
+  ```
+  $ tailscale status | head -1
+  100.x.y.z   laptop-finn   media-test@   linux   -
+  $ nc -vz -w3 100.x.y.z 25565
+  Ncat: TIMEOUT.
+  ```
+
+
+### VPN-04 – gelaagde toegang voor een playtester
+
+**Doel:** aantonen dat een playtester wel de proxy bereikt, maar geen Jellyfin-toegang krijgt en geen SSH. Elke laag weigert zelfstandig.
+
+- **Datum / uitvoerder:** 2026-11-17 / Finn
+- **Identiteiten:** player-test (lid van `group:mc-players`), eigen IT-admin-account (lid van `group:it-admins`)
+- **Preconditie:** Tailscale-policy met `tests` actief; Traefik en Authentik draaien nog niet
+
+| # | Laag | Identiteit | Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Tailscale-ACL → edge01 | player-test | `nc -vz -w3 <EDGE_TS_IP> 80` | pad open | `Connection refused` (pad open, nog geen Traefik) | PASS (netwerk) |
+| 2 | Authentik → Jellyfin | player-test | Jellyfin openen via `jellyfin.pixelpeak.test` | Authentik weigert ("Permission denied") | nog niet uitvoerbaar | BLOCKED (week 9) |
+| 3 | Tailscale-ACL → SSH | player-test | `nc -vz -w3 <MEDIA_TS_IP> 22` | time-out | `TIMEOUT` | PASS |
+| 4 | sshd → sleutel vereist | eigen account (netwerk toegelaten) | `ssh ppadmin@<MEDIA_TS_IP>` zonder `-i` | `Permission denied (publickey)` | `Permission denied (publickey)` | PASS |
+| 5 | sshd → met geldige sleutel | eigen account | `ssh -i ~/.ssh/id_ed25519_pixelpeak ppadmin@<MEDIA_TS_IP>` | inloggen lukt | ingelogd als `ppadmin@media01` | PASS (controle) |
+
+**Bewijs (geredigeerd):**
+```
+# 1 – player-test actief
+sudo tailscale switch --list
+5540  pixelpeakstudios1@gmail.com  pixelpeaktestplayer@gmail.com*
+$ nc -vz -w3 100.66.30.11 80
+Ncat: Connection refused.
+
+# 3 – player-test actief
+sudo tailscale switch --list
+5540  pixelpeakstudios1@gmail.com  pixelpeaktestplayer@gmail.com*
+$ nc -vz -w3 100.103.158.2 22
+Ncat: TIMEOUT.
+
+# 4 – eigen account actief, zonder sleutel
+$ ssh ppadmin@100.103.158.2
+This host key is known by the following other names/addresses:
+    ~/.ssh/known_hosts:19: 10.20.27.102
+ppadmin@100.103.158.2: Permission denied (publickey).
+
+# 5 – eigen account, met sleutel
+$ ssh -i ~/.ssh/id_ed25519_pixelpeak ppadmin@100.103.158.2
+ppadmin@media01:~$
+```
+
+**Interpretatie:**
+- Lidmaatschap van het tailnet geeft de playtester alleen het pad naar Traefik (rij 1), geen SSH (rij 3). Dat is deny by omission in de Tailscale-ACL.
+- Zelfs met netwerktoegang weigert sshd zonder geldige sleutel (rij 4). SSH is dus een aparte laag, los van Tailscale en Authentik.
+- Rij 2 bewijst later dat netwerktoegang tot de proxy nog geen applicatietoegang geeft.
+
+**Algemene status:** gedeeltelijk PASS, rij 2 BLOCKED tot week 9.
+**Vervolg:** issue #… "VPN-04 rij 2 uitvoeren na Jellyfin-OIDC". Rij 1 herhalen als Traefik draait (verwacht: `Connected`).
