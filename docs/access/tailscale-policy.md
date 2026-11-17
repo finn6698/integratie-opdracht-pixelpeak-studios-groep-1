@@ -48,3 +48,28 @@ De standaardregel "allow all" en de standaardblokken `grants` en `ssh` zijn verw
 
 - Owner-account: alleen break-glass, niet voor dagelijks werk.
 - Bij elke test staat de output van `tailscale status` in het bewijs, zodat zichtbaar is welke identiteit actief was.
+
+
+## Padmeting Locatie 1
+
+### Uitvoer van meetcommando's
+
+```text
+Delmar@Delmar:~$ tailscale status
+100.126.252.69   delmar   delmarramcic@   linux   -   
+100.66.30.11     edge01   tagged-devices   linux   -   
+100.111.224.124  game01   tagged-devices   linux   -   
+100.103.158.2    media01  tagged-devices   linux   -   
+
+Delmar@Delmar:~$ tailscale ping game01
+pong from game01 (100.111.224.124) via 10.20.27.103:41641 in 18ms
+
+Delmar@Delmar:~$ tailscale netcheck
+2026/11/17 15:01:05 portmap: monitor: gateway and self IP changed: gw=10.195.224.1 self=10.195.234.136
+
+Report:
+-        Time: 2026-11-17 15:01:10.828451578+01:00
+-        UDP: false
+-        IPv4: (no addr found)
+-        IPv6: no, but OS has support
+-        Nearest DERP: Amsterdam (ams: 15.8ms)
