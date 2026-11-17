@@ -1,0 +1,12 @@
+pixelpeak.test:53 {
+    bind 10.20.27.101
+    hosts /etc/coredns/lab.hosts
+    log
+    errors
+}
+pixelpeak.test:53 {
+    bind 100.66.30.11
+    hosts /etc/coredns/tailnet.hosts
+    log
+    errors
+}
