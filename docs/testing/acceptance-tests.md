@@ -189,4 +189,4 @@ ppadmin@media01:~$
 - Rij 2 bewijst later dat netwerktoegang tot de proxy nog geen applicatietoegang geeft.
 
 **Algemene status:** gedeeltelijk PASS, rij 2 BLOCKED tot week 9.
-**Vervolg:** issue #… "VPN-04 rij 2 uitvoeren na Jellyfin-OIDC". Rij 1 herhalen als Traefik draait (verwacht: `Connected`).
+**Vervolg:** "VPN-04 rij 2 uitvoeren na Jellyfin-OIDC". Rij 1 herhalen als Traefik draait (verwacht: `Connected`).
