@@ -190,3 +190,46 @@ ppadmin@media01:~$
 
 **Algemene status:** gedeeltelijk PASS, rij 2 BLOCKED tot week 9.
 **Vervolg:** "VPN-04 rij 2 uitvoeren na Jellyfin-OIDC". Rij 1 herhalen als Traefik draait (verwacht: `Connected`).
+
+
+
+
+# GAME-01: Minecraft Server Deploy, Netwerk, Tailscale ACL & Persistentie
+
+Uitvoerder: Delmar & Finn · Datum: 2026-11-17 · Vanaf: `game01` (`10.20.27.103` / Tailscale `100.111.224.124`)
+
+| ID | Testomschrijving | Actie / Commando | Verwacht | Werkelijk | Status | Bewijs |
+|----|------------------|------------------|----------|-----------|--------|--------|
+| **MC-01** | Lab-netwerk bereikbaarheid | `nc -vz -w3 10.20.27.103 25565` (vanaf `edge01`) | Verbinding slaagt | `Connection to 10.20.27.103 25565 port [tcp/*] succeeded!` | PASS | `../evidence/mc-01-lab-nc.png` |
+| **MC-02** | Tailscale bereikbaarheid (Speler) | `nc -vz -w3 100.111.224.124 25565` (ingelogd als `pixelpeaktestplayer@gmail.com`) | Verbinding slaagt | `Ncat: Connected to 100.111.224.124:25565` | PASS | `../evidence/mc-02-tailscale-nc.png` |
+| **VPN-02** | Toegang voor geautoriseerde speler | Openen Minecraft multiplayer / Tailscale verbinding | Toegang toegestaan voor groep `mc-players` | Verbinding en inloggen op server lukt | PASS | `../evidence/vpn-02-mc-access.png` |
+| **VPN-03** | Blokkade voor niet-spelers | `nc -vz -w3 100.111.224.124 25565` (ingelogd met media/admin account) | Time-out (geblokkeerd door Tailscale-ACL) | `Ncat: TIMEOUT.` | PASS | `../evidence/vpn-03-media-blocked.png` |
+| **RCON** | Beheerderspoort beveiliging | `nc -vz -w3 10.20.27.103 25575` (vanaf `edge01`) | Poort gesloten / geweigerd | `Connection refused` | PASS | `../evidence/mc-rcon-closed.png` |
+| **PERS** | Data persistentie na herstart | `sudo docker compose down` en `sudo docker compose up -d` | Server start met behoud van wereld en whitelist | Container start foutloos op, volume (`mc-data`) behouden | PASS | `../evidence/mc-persistence.png` |
+| **RES** | Resource-meting container | `sudo docker stats --no-stream` | CPU en RAM binnen gestelde limieten (`cpus: 1.5`, `mem: 2560m`) | CPU ~12%, RAM ~1.42 GiB / 2.5 GiB | PASS | `../evidence/game01-docker-stats.png` |
+
+## Uitleg
+De Minecraft-server is succesvol geïsoleerd en beveiligd op `game01` via Docker Compose (`itzg/minecraft-server:2026.10.1-java21`, versie `1.21.11`). Netwerktoegang is strak afgedicht: het lab en geautoriseerde Tailscale-spelers (`group:mc-players`) hebben bereik op poort `25565`, terwijl niet-geautoriseerde accounts via Tailscale ACLs geweigerd worden. De RCON-beheerderspoort (`25575`) blijft veilig gesloten vanaf buiten. Data-persistentie en resource-limieten zijn gecontroleerd en stabiel bevonden.
+
+## Bewijs: Minecraft-tests op game01
+
+### MC-01: Lab-netwerk bereikbaarheid
+![MC-01 Lab Connection](../evidence/mc-01-lab-nc.png)
+
+### MC-02: Tailscale bereikbaarheid (Speler)
+![MC-02 Tailscale Connection](../evidence/mc-02-tailscale-nc.png)
+
+### VPN-02: Geautoriseerde speler toegang
+![VPN-02 MC Access](../evidence/vpn-02-mc-access.png)
+
+### VPN-03: Blokkade voor niet-spelers
+![VPN-03 Media Blocked](../evidence/vpn-03-media-blocked.png)
+
+### RCON: Beheerderspoort gesloten (`25575`)
+![RCON Closed](../evidence/mc-rcon-closed.png)
+
+### PERS: Data-persistentie na container herstart
+![Persistence Check](../evidence/mc-persistence.png)
+
+### RES: Resource-meting (`docker stats`)
+![Docker Stats Game01](../evidence/game01-docker-stats.png)
