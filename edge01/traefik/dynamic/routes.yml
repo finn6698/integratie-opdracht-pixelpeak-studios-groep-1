@@ -28,7 +28,7 @@ http:
         servers: [{url: "http://10.20.27.102:8096"}]
     join:
       loadBalancer:
-        servers: [{url: "http://10.20.27.102:8082"}]
+        servers: [{url: "http://10.20.27.102:8999"}]
     map:
       loadBalancer:
         servers: [{url: "http://10.20.27.103:8081"}]
