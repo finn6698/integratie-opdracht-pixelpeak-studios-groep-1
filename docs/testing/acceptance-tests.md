@@ -25,7 +25,7 @@
 | PRX-03 | database-, uitnodigings-, kaartbackend en dashboard niet breed bereikbaar | DEELS (8082 ok; DB, kaart, dashboard open) | 2026-11-19 |
 | WEB-01 | uitnodigingspagina zonder login, lokaal en via Tailscale | PASS | 2026-11-19 |
 | WEB-02 | uitnodigingspagina op media01, alleen edge01 bereikt de backend | PASS | 2026-11-19 |
-| JEL-01 | toegelaten gebruiker meldt aan via OIDC en speelt testbestand af | BLOCKED (week 9) | – |
+| JEL-01 | toegelaten gebruiker meldt aan via OIDC en speelt testbestand af | PASS | 2026-11-19 |
 | JEL-02 | playtester zonder mediagroep krijgt geen Jellyfin-toegang | BLOCKED (week 9) | – |
 | IAM-01 | adminapp vereist IT-groep en TOTP | BLOCKED (week 10) | – |
 | IAM-02 | aangeleverde identity-header omzeilt forward auth niet | BLOCKED (week 10) | – |
@@ -339,9 +339,17 @@ X-Frame-Options: SAMEORIGIN
 
 ---
 
-## JEL-01, JEL-02, IAM-01 t.e.m. IAM-06, MAP-01, MAP-02, FAIL-01
+## JEL-01 – Toegelaten gebruiker meldt aan via OIDC en speelt een testbestand af
 
-BLOCKED tot week 9–10 (Authentik, OIDC, forward auth).
+| # | Datum | Identiteit | Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1a | 2026-11-19 | `pp-breakglass` (lokaal) | testbestand afspelen via `jellyfin.pixelpeak.test` | Direct playing | Transcoding: "bitrate exceeds the limit" | FAIL → opgelost |
+| 1b | 2026-11-19 | idem | na LAN networks 10.20.0.0/16 + 100.64.0.0/10 | Direct playing | Direct playing | PASS |
+| 2 | – | `t-media` via Authentik | login via OIDC + afspelen | lukt | – | BLOCKED (week 9) |
+
+Bewijs: `../evidence/jel-01-transcoding.png`, `../evidence/jel-01-direct-play.png`
+
+**Interpretatie:** via Traefik zag Jellyfin de client als externe gebruiker en paste de internet-bitratelimiet toe. Met Traefik als known proxy (10.20.27.101) leest Jellyfin het echte client-IP uit `X-Forwarded-For`; met lab en Tailscale als LAN-netwerken valt dat binnen het lokale netwerk en speelt het bestand direct.
 
 ---
 
