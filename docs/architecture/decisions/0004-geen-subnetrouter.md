@@ -1,4 +1,4 @@
-# ADR-0003: Geen subnetrouter, elke VM een eigen Tailscale-node
+# ADR-0004: Geen subnetrouter, elke VM een eigen Tailscale-node
 
 - Status: aanvaard
 - Datum: 2026-11-19
