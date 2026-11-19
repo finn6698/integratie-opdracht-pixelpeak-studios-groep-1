@@ -208,3 +208,71 @@ Uitvoeren na de verdediging (week 12).
 1. Key meteen intrekken (Settings → Keys → Revoke).
 2. Nieuwe key maken als die nog nodig is.
 3. Incident documenteren in `process-log.md` zonder de key te herhalen.
+
+
+### Padmeting – locatie 2 (iPhone-hotspot)
+
+- **Datum / uitvoerder:** 2026-11-19 / Finn
+- **Netwerk:** mobiele hotspot (gateway 172.20.10.1, laptop 172.20.10.7), publiek IPv4 46.x.x.x (geredigeerd)
+- **Extra:** NetBird-VPN van de school actief op de laptop (geeft toegang tot het labnetwerk 10.20.0.0/16)
+- **Identiteit:** eigen Tailscale-account
+
+#### `tailscale netcheck`
+| Gegeven | Waarde | Betekenis |
+| --- | --- | --- |
+| UDP | true | UDP werkt; DERP en directe pogingen mogelijk |
+| MappingVariesByDestIP | **true** | moeilijke NAT (endpoint-afhankelijk, typisch mobiel/CGNAT): hole punching via internet lukt slecht |
+| PortMapping | geen | geen UPnP/NAT-PMP op de hotspot |
+| Nearest DERP | Amsterdam (37,6 ms) | Parijs en Londen even snel |
+
+#### Paden
+| Doel | Eerste pings | Uiteindelijk pad | Latency |
+| --- | --- | --- | --- |
+| edge01 (100.66.30.11) | DERP (ams), 184 → 61 ms | direct via 10.20.27.101:41641 | 37 ms |
+| game01 (100.111.224.124) | DERP (par), 152 → 53–62 ms, 5 pings zonder direct pad | direct via 10.20.27.103:41641 (na meer pings) | 60 ms |
+| media01 (100.103.158.2) | niet gemeten | – | – |
+
+#### Hypothesen: waarom werd game01 later direct dan edge01?
+1. **Firewall op game01 blokkeert udp/41641** → verworpen. De regel `udp dport 41641 accept` is aanwezig (teller: 266 pakketten) en `tailscaled` luistert op `0.0.0.0:41641` en `[::]:41641`.
+2. **Te weinig pings** → bevestigd. Met `tailscale ping -c 20 game01` kwam `via 10.20.27.103:41641` in 60 ms.
+
+#### Conclusie
+- Tailscale start altijd via een DERP-relay en schakelt over naar direct zodra hole punching lukt; dat kan enkele seconden duren.
+- Op de hotspot lukt een direct pad **via het internet** niet (moeilijke NAT). Beide "directe" paden lopen via de **labadressen** (10.20.27.101/103), bereikbaar dankzij de NetBird-VPN van de school: Tailscale binnen NetBird.
+- Daardoor is direct (37–60 ms) nauwelijks sneller dan DERP (53–62 ms): de NetBird-tunnel voegt zelf een omweg toe.
+- Zonder NetBird verwachten we op de hotspot DERP-only (te verifiëren door NetBird even uit te zetten).
+- **Gevolg voor Minecraft:** ±55–60 ms latency; speelbaar, maar trager dan een direct pad in het lab.
+- **Veiligheid:** ook via DERP of NetBird blijft het Tailscale-verkeer end-to-end versleuteld (WireGuard); de relay ziet alleen versleutelde pakketten, bron/doel-node en volume.
+
+#### Bewijs (geredigeerd)
+```
+$ tailscale netcheck
+        * UDP: true
+        * IPv4: yes, 46.x.x.x:xxxx
+        * MappingVariesByDestIP: true
+        * PortMapping:
+        * Nearest DERP: Amsterdam
+
+$ tailscale ping -c 5 game01
+pong from game01 (100.111.224.124) via DERP(par) in 152ms
+pong from game01 (100.111.224.124) via DERP(par) in 53ms
+...
+direct connection not established
+
+$ tailscale ping -c 5 edge01
+pong from edge01 (100.66.30.11) via DERP(ams) in 184ms
+pong from edge01 (100.66.30.11) via DERP(ams) in 61ms
+pong from edge01 (100.66.30.11) via DERP(ams) in 63ms
+pong from edge01 (100.66.30.11) via 10.20.27.101:41641 in 37ms
+
+$ tailscale ping -c 20 game01
+...
+pong from game01 (100.111.224.124) via 10.20.27.103:41641 in 60ms
+
+# game01
+$ sudo nft list ruleset | grep 41641
+    udp dport 41641 counter packets 266 bytes 21186 accept
+$ sudo ss -ulpn | grep tailscaled
+UNCONN 0 0 0.0.0.0:41641 0.0.0.0:* users:(("tailscaled",...))
+UNCONN 0 0    [::]:41641    [::]:* users:(("tailscaled",...))
+```
