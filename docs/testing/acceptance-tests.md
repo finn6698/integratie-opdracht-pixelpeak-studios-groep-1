@@ -297,8 +297,9 @@ Zie WEB-01 voor de volledige uitvoer van de join-route.
 | # | Datum | Doel | Actie | Verwacht | Werkelijk | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | 2026-11-19 | join-backend 8082 | `nc -vz -w3 10.20.27.102 8082` vanaf laptop | time-out | `Ncat: TIMEOUT.` | PASS |
+| 1b | 2026-11-19 | media01-backends 9000 en 8083 | `nc -vz -w3 10.20.27.102 9000` en `nc -vz -w3 10.20.27.102 8083` vanaf laptop | time-out | beide `Ncat: TIMEOUT.` | PASS |
 | 2 | – | PostgreSQL 5432 | `nc -vz -w3 10.20.27.102 5432` | geen listener | – | BLOCKED (week 9) |
-| 3 | – | kaartbackend 8081 (lab) | `nc -vz -w3 10.20.27.103 8081` vanaf laptop | time-out | – | open |
+| 3 | 2026-11-19 | kaartbackend 8081 (lab) | `nc -vz -w3 10.20.27.103 8081` vanaf laptop | time-out | `Ncat: TIMEOUT.` | PASS |
 | 4 | – | Traefik-dashboard | `curl -sI http://10.20.27.101:8080/` vanaf laptop | geen verbinding | – | open |
 
 ---
@@ -350,8 +351,9 @@ BLOCKED tot week 9–10 (Authentik, OIDC, forward auth).
 | # | Datum | Bron | Actie | Verwacht | Werkelijk | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | 2026-11-19 | `player-test` (Tailscale) | `nc -vz -w3 100.111.224.124 8081` | time-out | `Ncat: TIMEOUT.` | PASS |
-| 2 | – | laptop (lab) | `nc -vz -w3 10.20.27.103 8081` | time-out | – | open |
-| 3 | – | laptop | spoofing-curl met `X-authentik-*` op `map.pixelpeak.test` | 302 naar Authentik | – | BLOCKED (week 10) |
+| 2 | 2026-11-19 | laptop (lab) | `nc -vz -w3 10.20.27.103 8081` | time-out | `Ncat: TIMEOUT.` | PASS |
+| 2b | 2026-11-19 | `edge01` (lab) | `curl -sI http://10.20.27.103:8081/` | `200 OK` (`map`-container op `game01` met `index.html`) | `HTTP/1.1 200 OK` (`nginx/1.28.3`, `Content-Length: 1209`) | PASS |
+| 3 | – | laptop | spoofing-curl met `X-authentik-*` op `map.pixelpeak.test` | 302 naar Authentik | – | B
 
 ---
 
