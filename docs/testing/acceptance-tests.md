@@ -300,8 +300,7 @@ Zie WEB-01 voor de volledige uitvoer van de join-route.
 | 1b | 2026-11-19 | media01-backends 9000 en 8083 | `nc -vz -w3 10.20.27.102 9000` en `nc -vz -w3 10.20.27.102 8083` vanaf laptop | time-out | beide `Ncat: TIMEOUT.` | PASS |
 | 2 | – | PostgreSQL 5432 | `nc -vz -w3 10.20.27.102 5432` | geen listener | – | BLOCKED (week 9) |
 | 3 | 2026-11-19 | kaartbackend 8081 (lab) | `nc -vz -w3 10.20.27.103 8081` vanaf laptop | time-out | `Ncat: TIMEOUT.` | PASS |
-| 4 | – | Traefik-dashboard | `curl -sI http://10.20.27.101:8080/` vanaf laptop | geen verbinding | – | open |
-
+| 4 | 2026-11-19 | Traefik-dashboard | `curl -sI --max-time 3 http://10.20.27.101:8080/` en `nc -vz -w3 10.20.27.101 8080` vanaf laptop | geen verbinding / time-out | `Ncat: TIMEOUT.` | PASS |
 ---
 
 ## WEB-01 – Uitnodigingspagina zonder login, lokaal en via Tailscale
