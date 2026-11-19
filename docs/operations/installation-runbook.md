@@ -53,3 +53,18 @@ Er is **geen** `--advertise-routes` en **geen** `--advertise-exit-node` gebruikt
 - `tailscale status` toont de node.
 - In de admin-console staat elke machine met de juiste tag.
 - `tailscale ip -4` geeft het Tailscale-IP (genoteerd in `docs/network/ip-plan.md`).
+
+## media01 – Testmedia voor Jellyfin
+
+| Gegeven | Waarde |
+| --- | --- |
+| Bestand | `/srv/media/films/brementown-musicians.mp4` |
+| Titel | *The Brementown Musicians* (Ub Iwerks, ComiColor, 1935) |
+| Bron | Internet Archive, collectie `pdcartooncollection` |
+| URL | https://archive.org/download/pdcartooncollection/Brementown%20Musicians%20UB%20Iwerks%20ComiColor.mp4 |
+| Licentie | publiek domein (door de docent voorgesteld als testbestand) |
+| Grootte | `<uit ls -lh>` (max. 1 GB toegestaan) |
+| SHA-256 | `<uit sha256sum>` |
+| Gedownload op | 2026-11-19, door Finn |
+| In Git | **nee**: mediabestanden staan alleen op media01 (`*.mp4` in `.gitignore`) |
+|
