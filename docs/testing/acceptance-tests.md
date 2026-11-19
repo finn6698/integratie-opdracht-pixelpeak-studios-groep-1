@@ -411,3 +411,16 @@ Opmerking: `mc-send-to-console` moet met `--user 1000` draaien; een commando dat
 | 2026-11-17 | Tailscale admin-console → Machines | edge01, game01, media01 verbonden met `tag:edge`, `tag:game`, `tag:media`; `Expiry disabled`; geen subnetroutes of exit nodes (zie ADR-0003) |
 | 2026-11-12 | `sudo sshd -T` op de drie VM's | `permitrootlogin no`, `passwordauthentication no`, `kbdinteractiveauthentication no`, `allowgroups sshadmins` |
 | 2026-11-19 | Policy aangescherpt; alle VPN- en MC-tests opnieuw gedraaid | resultaten opgenomen in de tabellen hierboven (datum 2026-11-19) |
+
+## ERR-01 – Foutpoort-oefening en herstel op Traefik-backend
+
+- **Datum / uitvoerder:** 2026-11-19 / Delmar
+- **Precondities:** `edge01` (`10.20.27.101`) met Traefik en dynamic config `routes.yml` (`join` → `http://10.20.27.102:8082`); logging naar `access.log` actief
+
+| # | Datum | Bron | Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 2026-11-19 | `edge01` | `join`-backend in `routes.yml` tijdelijk op `:8999` gezet en `curl -i -H "Host: join.pixelpeak.test" http://10.20.27.101/` | `502` / `504` gateway-fout | `HTTP/1.1 504 Gateway Timeout` (met `secure-headers`) | PASS |
+| 2 | 2026-11-19 | `edge01` | `access.log` (`edge01_traefik-logs`) gecontroleerd | foutstatus en `join@file` zichtbaar in log | `DownstreamStatus`/`OriginStatus`: `504`, `ServiceURL`: `http://10.20.27.102:8999`, duur ~30 s | PASS |
+| 3 | 2026-11-19 | `edge01` | `join`-backend hersteld naar `:8082` (`git pull --rebase`) en `curl -sI -H "Host: join.pixelpeak.test" http://10.20.27.101/` | `200 OK` | `HTTP/1.1 200 OK` (`Etag: "6afefe02-eab"`, `nginx/1.30.6`) | PASS |
+
+Bewijs: `../evidence/prx-504-gateway-timeout.png`
