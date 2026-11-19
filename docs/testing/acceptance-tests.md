@@ -1,28 +1,56 @@
 # Acceptatietests – PixelPeak Studios
 
-## Inhoud
+> **Conventies**
+> - Identiteiten staan als pseudoniem: `admin-delmar`, `admin-finn`, `media-test`, `player-test`, `owner` (zie `docs/access/tailscale-policy.md`). Geen e-mailadressen in Git.
+> - Labadressen: edge01 10.20.27.101, media01 10.20.27.102, game01 10.20.27.103.
+>   Tailscale: edge01 100.66.30.11, media01 100.103.158.2, game01 100.111.224.124.
+> - Status: **PASS**, **FAIL**, **BLOCKED** (nog niet uitvoerbaar), **DEELS** (deel uitgevoerd, rest open).
+> - Bewijs: geredigeerde terminaluitvoer in dit document; screenshots in `../evidence/`.
 
-1. PVE-01 – Resourcecheck Proxmox
-2. MGT-01 – SSH enkel met sleutel
-3. Netwerk- & firewallvalidatie
-4. SEC-01 – Docker-poort 8082
-5. Week 5 – Tailscale (MGT-01, VPN-04, VPN-01, VPN-03, VPN-04 gelaagd)
-6. GAME-01 – Minecraft
-7. DNS-01 – Split DNS
-8. Hertests na aanscherping (2026-11-19)
+## Overzicht
+
+| ID | Minimale test (opdracht) | Status | Laatst getest |
+| --- | --- | --- | --- |
+| PVE-01 | VM's samen binnen CPU-, RAM- en diskbudget | DEELS (meting na alle diensten open) | 2026-11-19 |
+| SEC-01 | Guest bereikt geen interne of managementzone | PASS (netwerk); webdeel na week 9 | 2026-11-16 |
+| SEC-02 | Staff of playtester bereikt geen beheerinterface | DEELS (SSH ok; adminapp week 10) | 2026-11-19 |
+| MGT-01 | IT-beheerder bereikt de VM via SSH | PASS | 2026-11-17 |
+| VPN-01 | media-user bereikt Jellyfin extern via Traefik over Tailscale, nog altijd via Authentik | DEELS (Jellyfin via Traefik ok; Authentik week 9) | 2026-11-19 |
+| VPN-02 | playtester bereikt game01 op TCP/25565 via Tailscale | PASS | 2026-11-19 |
+| VPN-03 | media-only gebruiker bereikt Minecraft niet | PASS | 2026-11-19 |
+| VPN-04 | playtester bereikt proxy, Authentik weigert Jellyfin; SSH weigert zonder account en sleutel | DEELS (Authentik-deel week 9) | 2026-11-19 |
+| DNS-01 | Jellyfin, kaart en Minecraft via Split DNS | PASS | 2026-11-17 |
+| PRX-01 | Traefik routeert Jellyfin, Authentik, admin, uitnodiging en kaart | DEELS (join + Jellyfin ok; auth, admin, map open) | 2026-11-19 |
+| PRX-02 | Jellyfin-poort 8096 niet rechtstreeks bereikbaar | PASS | 2026-11-19 |
+| PRX-03 | database-, uitnodigings-, kaartbackend en dashboard niet breed bereikbaar | DEELS (8082 ok; DB, kaart, dashboard open) | 2026-11-19 |
+| WEB-01 | uitnodigingspagina zonder login, lokaal en via Tailscale | PASS | 2026-11-19 |
+| WEB-02 | uitnodigingspagina op media01, alleen edge01 bereikt de backend | PASS | 2026-11-19 |
+| JEL-01 | toegelaten gebruiker meldt aan via OIDC en speelt testbestand af | BLOCKED (week 9) | – |
+| JEL-02 | playtester zonder mediagroep krijgt geen Jellyfin-toegang | BLOCKED (week 9) | – |
+| IAM-01 | adminapp vereist IT-groep en TOTP | BLOCKED (week 10) | – |
+| IAM-02 | aangeleverde identity-header omzeilt forward auth niet | BLOCKED (week 10) | – |
+| IAM-03 | geldige uitnodiging maakt account in `pp-pending-players` | BLOCKED (week 9) | – |
+| IAM-04 | ongeldige, verlopen of hergebruikte uitnodiging geweigerd | BLOCKED (week 9) | – |
+| IAM-05 | pending account krijgt geen rechten | BLOCKED (week 9) | – |
+| IAM-06 | goedkeuring en offboarding wijzigen alleen bedoelde rechten | BLOCKED (week 9) | – |
+| MAP-01 | `pp-map-viewers` ziet de kaart via Traefik | BLOCKED (week 10) | – |
+| MAP-02 | aangemelde gebruiker zonder `pp-map-viewers` geweigerd | BLOCKED (week 10) | – |
+| MAP-03 | kaartbackend niet rechtstreeks bereikbaar, vertrouwt geen identity-header | DEELS (Tailscale-pad ok) | 2026-11-19 |
+| FAIL-01 | veilig gedrag bij IdP/outpost-uitval; join-pagina blijft werken | BLOCKED (week 10) | – |
+| MC-01 | toegelaten, gewhiteliste playtester kan joinen | PASS | 2026-11-19 |
+| MC-02 | niet-toegelaten externe gebruiker bereikt Minecraft niet; RCON dicht | PASS (whitelist-weigering nog te tonen) | 2026-11-19 |
 
 ---
 
-## PVE-01 – Resourcecheck Proxmox
+## PVE-01 – Resourcebudget Proxmox
 
-| ID | Datum/tijd | Beschrijving | Resultaat |
-|----|------------|--------------|-----------|
-| PVE-01 | 2026-11-12 11:20 CET | Eerste meting: 3 VM's aan (edge01, media01, game01), nog geen diensten geïnstalleerd | RAM 8,37 / 14,5 GiB gebruikt (58%), 6,18 GiB beschikbaar; CPU ca. 4%; root-FS 4,7G van 64G gebruikt (60G vrij); local-zfs 7,2 van 66,3 GiB gebruikt (59 GiB vrij) |
+| Meting | Datum | Situatie | Resultaat | Status |
+| --- | --- | --- | --- | --- |
+| 1 | 2026-11-12 11:20 | 3 VM's aan, nog geen diensten | RAM 8,37 / 14,5 GiB (58 %), CPU ±4 %, root-FS 4,7 G / 64 G, local-zfs 7,2 / 66,3 GiB | PASS |
+| 2 | 2026-11-19 | Minecraft-container op game01 actief | `mc`: CPU ±12 %, RAM ±1,42 GiB van limiet 2,5 GiB | PASS |
+| 3 | open | alle diensten actief, tijdens Minecraft-sessie + Jellyfin-playback | – | BLOCKED |
 
-### Uitleg
-Dit is de nulmeting. Genoeg RAM en schijfruimte vrij om Traefik, Authentik, Jellyfin en Minecraft te draaien. Na de installaties (week 8–11) herhaal ik de meting als PVE-02 en vergelijk ik.
-
-### Ruwe uitvoer
+**Ruwe uitvoer meting 1**
 ```
 Thu Nov 12 11:20:57 AM CET 2026
 
@@ -33,180 +61,184 @@ Name             Type     Status     Total (KiB)      Used (KiB) Available (KiB)
 local             dir     active        62652544          774784        61877760    1.24%
 local-zfs     zfspool     active        69469464         7591624        61877840   10.93%
 ```
+Bewijs meting 2: `../evidence/game01-docker-stats.png`
+
+**Interpretatie:** nulmeting met ruim voldoende RAM en schijf vrij. Meting 3 na week 9–10 vergelijkt met deze nulmeting.
 
 ---
 
-## MGT-01 – SSH enkel met sleutel, geen root, enkel groep sshadmins
+## SEC-01 – Guest bereikt geen interne of managementzone
 
-Uitvoerder: Delmar · Datum: 2026-11-12 · Vanaf: 10.21.2.100 (ADMIN_IPS)
+- **Uitvoerders:** Delmar
+- **Precondities:** nftables actief op de drie VM's; bron buiten `ADMIN_IPS`
 
-| ID | VM | Actie | Verwacht | Werkelijk | Status |
-|----|----|-------|----------|-----------|--------|
-| MGT-01 | edge01 (10.20.27.101) | `ssh -i ~/.ssh/id_ed25519_pixelpeak ppadmin@10.20.27.101` | login lukt zonder wachtwoord | login lukt | PASS |
-| MGT-01 | edge01 | `ssh -o PubkeyAuthentication=no ppadmin@10.20.27.101` | Permission denied (publickey) | Permission denied (publickey) | PASS |
-| MGT-01 | edge01 | `ssh root@10.20.27.101` | geweigerd | Permission denied (publickey) | PASS |
-| MGT-01 | media01 (10.20.27.102) | `ssh -i ~/.ssh/id_ed25519_pixelpeak ppadmin@10.20.27.102` | login lukt zonder wachtwoord | login lukt | PASS |
-| MGT-01 | media01 | `ssh -o PubkeyAuthentication=no ppadmin@10.20.27.102` | Permission denied (publickey) | Permission denied (publickey) | PASS |
-| MGT-01 | media01 | `ssh root@10.20.27.102` | geweigerd | Permission denied (publickey) | PASS |
-| MGT-01 | game01 (10.20.27.103) | `ssh -i ~/.ssh/id_ed25519_pixelpeak ppadmin@10.20.27.103` | login lukt zonder wachtwoord | login lukt | PASS |
-| MGT-01 | game01 | `ssh -o PubkeyAuthentication=no ppadmin@10.20.27.103` | Permission denied (publickey) | Permission denied (publickey) | PASS |
-| MGT-01 | game01 | `ssh root@10.20.27.103` | geweigerd | Permission denied (publickey) | PASS |
-
-### Actieve configuratie
-Controle met `sudo sshd -T | grep -Ei 'permitrootlogin|passwordauth|kbdinteractive|allowgroups'`. Op alle drie de VM's:
-```
-permitrootlogin no
-passwordauthentication no
-kbdinteractiveauthentication no
-allowgroups sshadmins
-```
-
----
-
-## Netwerk- & firewallvalidatie
-
-| Test # | Bron | Doel | Exacte opdracht | Exacte uitvoer | Status |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | `edge01` | `10.20.27.102:22` | `nc -vz -w3 10.20.27.102 22` | `nc: connect to 10.20.27.102 port 22 (tcp) timed out: Operation now in progress` | Geslaagd (geblokkeerd) |
-| 2 | `edge01` | `10.20.27.103:22` | `nc -vz -w3 10.20.27.103 22` | `nc: connect to 10.20.27.103 port 22 (tcp) timed out: Operation now in progress` | Geslaagd (geblokkeerd) |
-| 3 | `media01` | `10.20.27.101:22` | `nc -vz -w3 10.20.27.101 22` | `10.20.27.101: inverse host lookup failed: Unknown host` <br> `(UNKNOWN) [10.20.27.101] 22 (ssh) : Connection timed out` | Geslaagd (geblokkeerd) |
-
----
-
-## SEC-01 – Bereikbaarheid Docker-poort 8082 (`media01`)
-
-Uitvoerder: Delmar · Datum: 2026-11-16 · Vanaf: Delmar & `media01` (`10.20.27.102`)
-
-| ID | VM | Actie | Verwacht | Werkelijk | Status |
-| --- | --- | --- | --- | --- | --- |
-| SEC-01 | media01 (10.20.27.102) | `curl -I http://10.20.27.102:8082` (lokaal op `media01`) | `HTTP/1.1 200 OK` | `HTTP/1.1 200 OK` | PASS |
-| SEC-01 | media01 (10.20.27.102) | `curl -I --max-time 3 http://10.20.27.102:8082` (vanaf `Delmar`) | `Connection timed out` (geblokkeerd door firewall/ACL) | `curl: (28) Connection timed out after 3002 milliseconds` | PASS |
-
----
-
-## Week 5 – Tailscale
-
-Dit deel bevat de uitgevoerde acceptatietests voor de Tailscale-configuratie en netwerk-ACL's binnen het project.
-
-### Overzicht van testresultaten
-
-| Test-ID | Categorie | Actie / Testcommando | Verwacht resultaat | Status / Beslist door |
-| :--- | :--- | :--- | :--- | :--- |
-| **MGT-01** | Beheer | Vanaf laptop:<br>`ssh -i ~/.ssh/id_ed25519_pixelpeak ppadmin@100.103.158.2` | Succesvolle SSH-verbinding (Tailscale-ACL voor IT-admin + SSH-sleutel). | **Geslaagd** <br>*(Tailscale-ACL + SSHD)* |
-| **VPN-04** <br>*(v1)* | Configuratie | Controle van het `Machines`-overzicht in de Tailscale Admin Console | Alle 3 de nodes (`edge01`, `game01`, `media01`) zijn verbonden met de juiste tags (`tag:edge`, `tag:game`, `tag:media`), key-expiry staat uit (`Expiry disabled`) en er zijn geen subnetroutes of exit nodes geconfigureerd. | **Geslaagd** <br>*(Tailscale Admin Console)* |
-| **VPN-01** <br>*(v1)* | Netwerk / ACL | Vanaf laptop:<br>`nc -vz -w3 100.66.30.11 80` | Verbinding geweigerd (`refused`) en **geen time-out** (ACL staat poort 80 toe, Traefik draait nog niet). | **Geslaagd** <br>*(Tailscale-ACL)* |
-| **VPN-01** <br>*(Negatief)* | Netwerk / ACL | Vanaf laptop:<br>`nc -vz -w3 100.103.158.2 8096` | Verbinding eindigt in een **time-out** (poort 8096 wordt geblokkeerd door ACL). | **Geslaagd** <br>*(Tailscale-ACL)* |
-
-Toelichting bij VPN-04 (v1): `edge01` (`100.66.30.11`), `game01` (`100.111.224.124`) en `media01` (`100.103.158.2`) zijn zichtbaar met hun respectievelijke tags, `Expiry disabled` en zonder actieve subnetroutes of exit nodes.
-
----
-
-### VPN-03 – media-only gebruiker bereikt Minecraft niet
-
-- **Datum / uitvoerder:** 2026-11-17 / Finn
-- **Identiteit:** media-test (via `tailscale switch`)
-- **Preconditie:** media-test zit niet in `group:mc-players`; Minecraft draait nog niet
-- **Actie:** `nc -vz -w3 <GAME_TS_IP> 25565`
-- **Verwacht:** time-out (geblokkeerd door Tailscale-ACL)
-- **Werkelijk:** time-out
-- **Status:** PASS (herhalen in week 6 als Minecraft draait)
-- **Bewijs:**
-  ```
-  $ tailscale status | head -1
-  100.x.y.z   laptop-finn   media-test@   linux   -
-  $ nc -vz -w3 100.x.y.z 25565
-  Ncat: TIMEOUT.
-  ```
-
----
-
-### VPN-04 – gelaagde toegang voor een playtester
-
-**Doel:** aantonen dat een playtester wel de proxy bereikt, maar geen Jellyfin-toegang krijgt en geen SSH. Elke laag weigert zelfstandig.
-
-- **Datum / uitvoerder:** 2026-11-17 / Finn
-- **Identiteiten:** player-test (lid van `group:mc-players`), eigen IT-admin-account (lid van `group:it-admins`)
-- **Preconditie:** Tailscale-policy met `tests` actief; Traefik en Authentik draaien nog niet
-
-| # | Laag | Identiteit | Actie | Verwacht | Werkelijk | Status |
+| # | Datum | Bron | Actie | Verwacht | Werkelijk | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Tailscale-ACL → edge01 | player-test | `nc -vz -w3 <EDGE_TS_IP> 80` | pad open | `Connection refused` (pad open, nog geen Traefik) | PASS (netwerk) |
-| 2 | Authentik → Jellyfin | player-test | Jellyfin openen via `jellyfin.pixelpeak.test` | Authentik weigert ("Permission denied") | nog niet uitvoerbaar | BLOCKED (week 9) |
-| 3 | Tailscale-ACL → SSH | player-test | `nc -vz -w3 <MEDIA_TS_IP> 22` | time-out | `TIMEOUT` | PASS |
-| 4 | sshd → sleutel vereist | eigen account (netwerk toegelaten) | `ssh ppadmin@<MEDIA_TS_IP>` zonder `-i` | `Permission denied (publickey)` | `Permission denied (publickey)` | PASS |
-| 5 | sshd → met geldige sleutel | eigen account | `ssh -i ~/.ssh/id_ed25519_pixelpeak ppadmin@<MEDIA_TS_IP>` | inloggen lukt | ingelogd als `ppadmin@media01` | PASS (controle) |
+| 1 | 2026-11-12 | edge01 (geen admin-bron) | `nc -vz -w3 10.20.27.102 22` | time-out | `timed out: Operation now in progress` | PASS |
+| 2 | 2026-11-12 | edge01 | `nc -vz -w3 10.20.27.103 22` | time-out | `timed out: Operation now in progress` | PASS |
+| 3 | 2026-11-12 | media01 | `nc -vz -w3 10.20.27.101 22` | time-out | `Connection timed out` | PASS |
+| 4 | 2026-11-16 | laptop Delmar (lab) | `curl -I --max-time 3 http://10.20.27.102:8082` | time-out | `curl: (28) Connection timed out after 3002 milliseconds` | PASS |
+| 5 | 2026-11-16 | media01 zelf | `curl -I http://10.20.27.102:8082` | 200 (controle: dienst draait) | `HTTP/1.1 200 OK` | PASS |
 
-**Bewijs (geredigeerd):**
+**Interpretatie:** SSH-management is alleen bereikbaar vanaf `ADMIN_IPS` en via Tailscale voor `group:it-admins`; zelfs de VM's onderling niet. Een backendpoort is niet bereikbaar voor een gewone labclient, terwijl de dienst wel draait (rij 5).
+**Open:** guest zonder Authentik-account op `admin.` en `map.` → week 10.
+
+---
+
+## SEC-02 – Staff of playtester bereikt geen beheerinterface
+
+| # | Datum | Identiteit | Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 2026-11-19 | `player-test` | `nc -vz -w3 100.111.224.124 22` en `nc -vz -w3 100.103.158.2 22` | time-out | beide `Ncat: TIMEOUT.` | PASS |
+| 2 | – | `media-test` | `admin.pixelpeak.test` openen | Authentik weigert | – | BLOCKED (week 10) |
+
+Bewijs rij 1: `../evidence/vpn-04-playtester-ssh.png`
+
+---
+
+## MGT-01 – IT-beheerder bereikt de VM via SSH
+
+- **Precondities:** `sshd -T` toont op de drie VM's `permitrootlogin no`, `passwordauthentication no`, `kbdinteractiveauthentication no`, `allowgroups sshadmins`
+
+**Via het lab** (Delmar, 2026-11-12, vanaf 10.21.2.100 in `ADMIN_IPS`)
+
+| VM | Met sleutel | Zonder sleutel (`-o PubkeyAuthentication=no`) | Als root | Status |
+| --- | --- | --- | --- | --- |
+| edge01 | login lukt | `Permission denied (publickey)` | `Permission denied (publickey)` | PASS |
+| media01 | login lukt | `Permission denied (publickey)` | `Permission denied (publickey)` | PASS |
+| game01 | login lukt | `Permission denied (publickey)` | `Permission denied (publickey)` | PASS |
+
+**Via Tailscale** (Finn, 2026-11-17, identiteit `admin-finn`)
+
+| Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- |
+| `ssh -i ~/.ssh/id_ed25519_pixelpeak ppadmin@100.103.158.2` | login lukt | `ppadmin@media01:~$` | PASS |
+
+---
+
+## VPN-01 – media-user bereikt Jellyfin via Traefik over Tailscale, nog altijd via Authentik
+
+- **Identiteit:** `media-test` (niet in `group:mc-players`)
+
+| # | Datum | Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 2026-11-19 | `nc -vz -w3 100.66.30.11 80` | pad open | `Connection refused.` (vóór Traefik draaide) | PASS (netwerk) |
+| 2 | 2026-11-19 | `nc -vz -w3 100.103.158.2 8096` | time-out | `Ncat: TIMEOUT.` | PASS |
+| 3 | 2026-11-19 | `curl -sI http://jellyfin.pixelpeak.test/` | antwoord van Jellyfin via Traefik | `302 Found`, `Location: web/`, `Server: Kestrel` + Traefik-headers | PASS |
+| 4 | – | Jellyfin-login | doorverwezen naar Authentik | – | BLOCKED (week 9) |
+
 ```
-# 1 – player-test actief
-sudo tailscale switch --list
-5540  pixelpeakstudios1@gmail.com  pixelpeaktestplayer@gmail.com*
+# rij 3 – media-test actief
+$ curl -sI http://jellyfin.pixelpeak.test/
+HTTP/1.1 302 Found
+Location: web/
+Referrer-Policy: same-origin
+Server: Kestrel
+X-Content-Type-Options: nosniff
+X-Frame-Options: SAMEORIGIN
+```
+Bewijs: `../evidence/VPN-01-nc-edge80.png`, `../evidence/VPN-01-nc-media8096.png`
+
+**Interpretatie rij 3:** de naam lost via Split DNS op naar het tailnet-entrypoint, Traefik routeert naar Jellyfin (`Server: Kestrel` is de webserver van Jellyfin) en voegt de security headers toe. De media-user bereikt Jellyfin dus alleen via Traefik (rechtstreeks 8096: time-out, rij 2). Rij 4 moet nog tonen dat Authentik daarna de login afdwingt.
+
+---
+
+## VPN-02 – Playtester bereikt game01 op TCP/25565 via Tailscale
+
+- **Identiteit:** `player-test` (lid van `group:mc-players`)
+
+| # | Datum | Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 2026-11-19 | `nc -vz -w3 100.111.224.124 25565` | verbonden | `Ncat: Connected to 100.111.224.124:25565.` | PASS |
+| 2 | 2026-11-19 | Minecraft-client → `minecraft.pixelpeak.test` | binnen | verbinding en login lukken | PASS |
+
+Bewijs: `../evidence/mc-02-tailscale-nc.png`, `../evidence/vpn-02-mc-access.png`
+**Opmerking:** de echte login (rij 2) gebeurde met een eigen account dat tijdelijk in `group:mc-players` zat, omdat het testaccount geen Minecraft-licentie heeft (zie wijzigingslog in `tailscale-policy.md`).
+
+---
+
+## VPN-03 – Media-only gebruiker bereikt Minecraft niet
+
+- **Identiteit:** `media-test`
+
+| # | Datum | Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 2026-11-17 | `nc -vz -w3 100.111.224.124 25565` (Minecraft nog niet actief) | time-out | `Ncat: TIMEOUT.` | PASS |
+| 2 | 2026-11-19 | idem, Minecraft actief | time-out | `Ncat: TIMEOUT.` | PASS |
+
+```
+$ tailscale switch --list
+...  media-test*
+$ nc -vz -w3 100.111.224.124 25565
+Ncat: TIMEOUT.
+```
+Bewijs: `../evidence/vpn-03-nc-game25565.png`
+
+**Interpretatie:** de server draait en is bereikbaar voor de playtester (VPN-02), maar de Tailscale-ACL laat de media-user niet door (deny by omission).
+
+---
+
+## VPN-04 – Gelaagde toegang voor een playtester
+
+**Doel:** de playtester bereikt de proxy, maar krijgt geen Jellyfin-toegang en geen SSH; elke laag weigert zelfstandig.
+
+| # | Datum | Laag | Identiteit | Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 2026-11-17 | Tailscale-ACL → edge01 | `player-test` | `nc -vz -w3 100.66.30.11 80` | pad open | `Connection refused` (vóór Traefik) | PASS |
+| 1b | 2026-11-19 | Tailscale-ACL → Traefik | `player-test` | `nc -vz -w3 100.66.30.11 80` en `curl -sI http://join.pixelpeak.test/` | verbonden, 200 | `Connected to 100.66.30.11:80`, `200 OK` (ETag `6afefe02-eab`) | PASS |
+| 2 | – | Authentik → Jellyfin | `player-test` | `jellyfin.pixelpeak.test` openen | "Permission denied" | – | BLOCKED (week 9) |
+| 3 | 2026-11-19 | Tailscale-ACL → SSH | `player-test` | `nc -vz -w3` naar 22 op game01 en media01 | time-out | beide `Ncat: TIMEOUT.` | PASS |
+| 4 | 2026-11-19 | Tailscale-ACL → backends | `player-test` | `nc -vz -w3 100.103.158.2 8096`, `nc -vz -w3 100.111.224.124 8081` | time-out | beide `Ncat: TIMEOUT.` | PASS |
+| 5 | 2026-11-17 | sshd → sleutel vereist | `admin-finn` | `ssh ppadmin@100.103.158.2` zonder `-i` | `Permission denied (publickey)` | idem | PASS |
+| 6 | 2026-11-17 | sshd → met sleutel (controle) | `admin-finn` | `ssh -i ~/.ssh/id_ed25519_pixelpeak ppadmin@100.103.158.2` | login lukt | `ppadmin@media01:~$` | PASS |
+
+**Bewijs (geredigeerd)**
+```
+# rij 1 en 3 – player-test actief
+$ tailscale switch --list
+...  player-test*
 $ nc -vz -w3 100.66.30.11 80
 Ncat: Connection refused.
-
-# 3 – player-test actief
-sudo tailscale switch --list
-5540  pixelpeakstudios1@gmail.com  pixelpeaktestplayer@gmail.com*
 $ nc -vz -w3 100.103.158.2 22
 Ncat: TIMEOUT.
 
-# 4 – eigen account actief, zonder sleutel
+# rij 5 – admin-finn, zonder sleutel
 $ ssh ppadmin@100.103.158.2
 This host key is known by the following other names/addresses:
     ~/.ssh/known_hosts:19: 10.20.27.102
 ppadmin@100.103.158.2: Permission denied (publickey).
+```
+Extra bewijs: `../evidence/vpn-04-playtester-ssh.png`, `../evidence/vpn-04-playtester-backends.png`
 
-# 5 – eigen account, met sleutel
-$ ssh -i ~/.ssh/id_ed25519_pixelpeak ppadmin@100.103.158.2
-ppadmin@media01:~$
+**Interpretatie:** tailnet-lidmaatschap geeft de playtester alleen het pad naar Traefik en Minecraft. SSH is een aparte laag (sleutel + `sshadmins`). Rij 2 moet nog tonen dat netwerktoegang tot de proxy geen applicatietoegang geeft.
+```
+# rij 1b – player-test actief, Traefik draait
+$ nc -vz -w3 100.66.30.11 80
+Ncat: Connected to 100.66.30.11:80.
+$ curl -sI http://join.pixelpeak.test/
+HTTP/1.1 200 OK
+Etag: "6afefe02-eab"
+Server: nginx/1.30.6
 ```
 
-**Interpretatie:**
-- Lidmaatschap van het tailnet geeft de playtester alleen het pad naar Traefik (rij 1), geen SSH (rij 3). Dat is deny by omission in de Tailscale-ACL.
-- Zelfs met netwerktoegang weigert sshd zonder geldige sleutel (rij 4). SSH is dus een aparte laag, los van Tailscale en Authentik.
-- Rij 2 bewijst later dat netwerktoegang tot de proxy nog geen applicatietoegang geeft.
-
-**Algemene status:** gedeeltelijk PASS, rij 2 BLOCKED tot week 9.
-**Vervolg:** "VPN-04 rij 2 uitvoeren na Jellyfin-OIDC". Rij 1 herhalen als Traefik draait (verwacht: `Connected`).
-
----
-
-## GAME-01 – Minecraft Server Deploy, Netwerk, Tailscale ACL & Persistentie
-
-Uitvoerder: Delmar & Finn · Datum: 2026-11-17 · Vanaf: `game01` (`10.20.27.103` / Tailscale `100.111.224.124`)
-
-| ID | Testomschrijving | Actie / Commando | Verwacht | Werkelijk | Status |
-|----|------------------|------------------|----------|-----------|--------|
-| **MC-01** | Lab-netwerk bereikbaarheid | `nc -vz -w3 10.20.27.103 25565` (vanaf `edge01`) | Verbinding slaagt | `Connection to 10.20.27.103 25565 port [tcp/*] succeeded!` | PASS |
-| **MC-02** | Tailscale bereikbaarheid (Speler) | `nc -vz -w3 100.111.224.124 25565` (ingelogd als `pixelpeaktestplayer@gmail.com`) | Verbinding slaagt | `Ncat: Connected to 100.111.224.124:25565` | PASS |
-| **VPN-02** | Toegang voor geautoriseerde speler | Openen Minecraft multiplayer / Tailscale verbinding | Toegang toegestaan voor groep `mc-players` | Verbinding en inloggen op server lukt | PASS |
-| **VPN-03** | Blokkade voor niet-spelers | `nc -vz -w3 100.111.224.124 25565` (ingelogd met media/admin account) | Time-out (geblokkeerd door Tailscale-ACL) | `Ncat: TIMEOUT.` | PASS |
-| **RCON** | Beheerderspoort beveiliging | `nc -vz -w3 10.20.27.103 25575` (vanaf `edge01`) | Poort gesloten / geweigerd | `Connection refused` | PASS |
-| **PERS** | Data persistentie na herstart | `sudo docker compose down` en `sudo docker compose up -d` | Server start met behoud van wereld en whitelist | Container start foutloos op, volume (`mc-data`) behouden | PASS |
-| **RES** | Resource-meting container | `sudo docker stats --no-stream` | CPU en RAM binnen gestelde limieten (`cpus: 1.5`, `mem: 2560m`) | CPU ~12%, RAM ~1.42 GiB / 2.5 GiB | PASS |
-
-### Uitleg
-De Minecraft-server is succesvol geïsoleerd en beveiligd op `game01` via Docker Compose (`itzg/minecraft-server:2026.10.1-java21`, versie `1.21.11`). Netwerktoegang is strak afgedicht: het lab en geautoriseerde Tailscale-spelers (`group:mc-players`) hebben bereik op poort `25565`, terwijl niet-geautoriseerde accounts via Tailscale ACLs geweigerd worden. De RCON-beheerderspoort (`25575`) blijft veilig gesloten vanaf buiten. Data-persistentie en resource-limieten zijn gecontroleerd en stabiel bevonden.
+**Open:** rij 2 in week 9.
 
 ---
 
 ## DNS-01 – Jellyfin, wereldkaart en Minecraft via Split DNS
 
-**Doel:** aantonen dat `pixelpeak.test` per ingang het juiste adres geeft: labadressen voor labclients, Tailscale-adressen voor tailnet-clients.
-
 - **Datum / uitvoerder:** 2026-11-17 / Finn
-- **Preconditie:** CoreDNS 1.14.7 op edge01 (host-modus, bind op 10.20.27.101 en 100.66.30.11); Split DNS in Tailscale: `pixelpeak.test` → 100.66.30.11
+- **Precondities:** CoreDNS 1.14.7 op edge01 (bind op 10.20.27.101 en 100.66.30.11); Split DNS `pixelpeak.test` → 100.66.30.11
 
-| # | Ingang | Client / identiteit | Naam | Verwacht | Werkelijk | Status |
+| # | Ingang | Client | Naam | Verwacht | Werkelijk | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Tailscale | laptop, eigen account | jellyfin.pixelpeak.test | 100.66.30.11 | 100.66.30.11 | PASS |
-| 2 | Tailscale | laptop, eigen account | map.pixelpeak.test | 100.66.30.11 | 100.66.30.11 | PASS |
-| 3 | Tailscale | laptop, eigen account | minecraft.pixelpeak.test | 100.111.224.124 | 100.111.224.124 | PASS |
+| 1 | Tailscale | laptop, `admin-finn` | jellyfin.pixelpeak.test | 100.66.30.11 | 100.66.30.11 | PASS |
+| 2 | Tailscale | idem | map.pixelpeak.test | 100.66.30.11 | 100.66.30.11 | PASS |
+| 3 | Tailscale | idem | minecraft.pixelpeak.test | 100.111.224.124 | 100.111.224.124 | PASS |
 | 4 | Lab | laptop, Tailscale uit, `resolvectl domain wlo1 ~pixelpeak.test` | jellyfin.pixelpeak.test | 10.20.27.101 | 10.20.27.101 | PASS |
 | 5 | Lab | idem | map.pixelpeak.test | 10.20.27.101 | 10.20.27.101 | PASS |
 | 6 | Lab | idem | minecraft.pixelpeak.test | 10.20.27.103 | 10.20.27.103 | PASS |
 
-**Bewijs (geredigeerd):**
 ```
 # Tailscale aan – zonder @, dus via Split DNS
 $ dig jellyfin.pixelpeak.test +short
@@ -224,88 +256,149 @@ $ dig minecraft.pixelpeak.test +short
 $ dig map.pixelpeak.test +short
 10.20.27.101
 
-# CoreDNS-log op edge01 (vraag van de laptop via Tailscale)
+# CoreDNS-log op edge01 (vragen van de laptop via Tailscale)
 [INFO] 100.75.153.112:39508 - "A IN jellyfin.pixelpeak.test." NOERROR
 [INFO] 100.75.153.112:38996 - "A IN minecraft.pixelpeak.test." NOERROR
 ```
 
-**Interpretatie:**
-- Dezelfde naam geeft een ander adres naargelang de ingang. Zo gaat webverkeer via Tailscale naar het Tailscale-entrypoint van Traefik, en via het lab naar het lab-entrypoint.
-- Tailnet-clients hoeven niets in te stellen: Tailscale stuurt alleen `pixelpeak.test` naar CoreDNS; andere domeinen blijven bij de normale resolver.
+**Interpretatie:** dezelfde naam geeft per ingang een ander adres; webverkeer via Tailscale gaat naar het tailnet-entrypoint van Traefik, via het lab naar het lab-entrypoint. Tailnet-clients hoeven niets in te stellen.
 
 ---
 
-## Hertests na aanscherping (2026-11-19)
-
-Uitvoerder: Delmar · Datum: 2026-11-19 · Vanaf: externe client (laptop) & lab-VM (`edge01`)
-
-| ID | Datum | Identiteit / Bron | Actie / Commando | Werkelijk | Status | Bewijs |
-|----|-------|-------------------|------------------|-----------|--------|--------|
-| **VPN-01** | 2026-11-19 | `media-user` (`pixelpeakmediatest@gmail.com`) op laptop | `nc -vz -w3 100.66.30.11 80` (na aanscherping) | `Connection refused.` (geen time-out; pad naar `edge01` open) | PASS | `../evidence/VPN-01-nc-edge80.png` |
-| **VPN-01** | 2026-11-19 | `media-user` (`pixelpeakmediatest@gmail.com`) op laptop | `nc -vz -w3 100.103.158.2 8096` (na aanscherping) | `Ncat: TIMEOUT.` (geblokkeerd door Tailscale-ACL) | PASS | `../evidence/VPN-01-nc-media8096.png` |
-| **VPN-02** | 2026-11-19 | `playtester` (`pixelpeaktestplayer@gmail.com`) op laptop | `nc -vz -w3 100.111.224.124 25565` (na aanscherping) | `Ncat: Connected to 100.111.224.124:25565.` | PASS | `../evidence/mc-02-tailscale-nc.png` |
-| **VPN-02** | 2026-11-19 | `playtester` (`pixelpeaktestplayer@gmail.com`) op client | Minecraft / Tailscale verbinding naar `game01` (na aanscherping) | Toegang toegestaan voor speler | PASS | `../evidence/vpn-02-mc-access.png` |
-| **VPN-03** | 2026-11-19 | `media-user` (`pixelpeakmediatest@gmail.com`) op laptop | `nc -vz -w3 100.111.224.124 25565` (na aanscherping) | `Ncat: TIMEOUT.` (geblokkeerd door Tailscale-ACL) | PASS | `../evidence/vpn-03-nc-game25565.png` |
-| **VPN-04** | 2026-11-19 | `playtester` (`pixelpeaktestplayer@gmail.com`) op laptop | `nc -vz -w3 100.111.224.124 22` en `nc -vz -w3 100.103.158.2 22` (na aanscherping) | Beide geven `Ncat: TIMEOUT.` (geen SSH-toegang) | PASS | `../evidence/vpn-04-playtester-ssh.png` |
-| **VPN-04** | 2026-11-19 | `playtester` (`pixelpeaktestplayer@gmail.com`) op laptop | `nc -vz -w3 100.103.158.2 8096` en `nc -vz -w3 100.111.224.124 8081` (na aanscherping) | Beide geven `Ncat: TIMEOUT.` (geen directe backend-toegang) | PASS | `../evidence/vpn-04-playtester-backends.png` |
-| **MC-01** | 2026-11-19 | Lab-VM (`edge01`) naar `10.20.27.103:25565` | `nc -vz -w3 10.20.27.103 25565` (na aanscherping) | Verbinding met poort 25565 slaagt | PASS | `../evidence/mc-01-lab-nc.png` |
-| **MC-02** | 2026-11-19 | `playtester` (`pixelpeaktestplayer@gmail.com`) op laptop | `nc -vz -w3 100.111.224.124 25565` (na aanscherping) | `Ncat: Connected to 100.111.224.124:25565.` | PASS | `../evidence/mc-02-tailscale-nc.png` |
-| **RCON** | 2026-11-19 | Lab-VM (`edge01`) naar `10.20.27.103:25575` | `nc -vz -w3 10.20.27.103 25575` (na aanscherping) | Poort 25575 gesloten / geweigerd | PASS | `../evidence/mc-rcon-closed.png` |
-| **PERS** | 2026-11-19 | `game01` container (`mc`) | `docker compose down` en `docker compose up -d` (na aanscherping) | Server start op met behoud van data en volume | PASS | `../evidence/mc-persistence.png` |
-| **RES** | 2026-11-19 | `game01` container (`mc`) | `docker stats --no-stream` (na aanscherping) | CPU- en RAM-gebruik binnen ingestelde limieten | PASS | `../evidence/game01-docker-stats.png` |
-
-
-### WEB-01 – Uitnodigingspagina zonder login, lokaal en via Tailscale
-
-- **Datum / uitvoerder:** 2026-11-19 / Finn
-- **Preconditie:** Traefik op edge01 (entrypoints `lab` en `tailnet`), join-container op media01
-- **Identiteit:** geen login nodig; laptop als labclient en als tailnet-client (eigen account)
-
-| # | Ingang | Actie | Verwacht | Werkelijk | Status |
-| --- | --- | --- | --- | --- | --- |
-| 1 | lab | `curl -sI -H "Host: join.pixelpeak.test" http://10.20.27.101/` | 200, zonder login | 200 OK | PASS |
-| 2 | Tailscale | `curl -sI http://join.pixelpeak.test/` | 200, zonder login | 200 OK | PASS |
-
-**Bewijs:** beide antwoorden met `ETag: "6afefe02-eab"` en de Traefik-headers `Referrer-Policy`, `X-Content-Type-Options`, `X-Frame-Options`.
-**Status:** PASS
-
----
-
-### WEB-02 – Uitnodigingspagina draait op media01, alleen edge01 bereikt de backend
-
-- **Datum / uitvoerder:** 2026-11-19 / Finn
-
-| # | Bron | Actie | Verwacht | Werkelijk | Status |
-| --- | --- | --- | --- | --- | --- |
-| 1 | edge01 | `curl -sI http://10.20.27.102:8082` | 200 | 200 OK, `Server: nginx/1.30.6` | PASS |
-| 2 | laptop | `nc -vz -w3 10.20.27.102 8082` | time-out | `Ncat: TIMEOUT.` | PASS |
-
-**Interpretatie:** de container draait op media01 (rij 1, zelfde ETag als via Traefik). De nftables-chain `backends` op media01 dropt verkeer naar 8082 dat niet van 10.20.27.101 komt (rij 2).
-**Status:** PASS
-
----
-
-### PRX-01 – Traefik routeert correct (deel 1: join-pagina)
+## PRX-01 – Traefik routeert correct
 
 - **Datum / uitvoerder:** 2026-11-19 / Finn
 
 | Route | Lab | Tailscale | Status |
 | --- | --- | --- | --- |
 | join.pixelpeak.test | 200 | 200 | PASS |
-| jellyfin.pixelpeak.test | setup-wizard bereikbaar | – | gedeeltelijk |
+| jellyfin.pixelpeak.test | setup-wizard bereikbaar | `302 Found` → `web/` (Kestrel), als `media-test` | PASS |
 | auth.pixelpeak.test | – | – | BLOCKED (week 9) |
 | admin.pixelpeak.test | – | – | BLOCKED (week 10) |
-| map.pixelpeak.test | – | – | BLOCKED (week 8, kaart / week 10, forward auth) |
+| map.pixelpeak.test | – | – | BLOCKED (kaart week 8, forward auth week 10) |
 
-**Status:** gedeeltelijk PASS. Aanvullen zodra de andere routes bestaan.
+Zie WEB-01 voor de volledige uitvoer van de join-route.
 
 ---
 
-### PRX-02 – Jellyfin-poort 8096 niet rechtstreeks bereikbaar
+## PRX-02 – Jellyfin-poort 8096 niet rechtstreeks bereikbaar
+
+| # | Datum | Bron | Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 2026-11-19 | laptop (lab) | `nc -vz -w3 10.20.27.102 8096` | time-out | `Ncat: TIMEOUT.` | PASS |
+| 2 | 2026-11-19 | laptop, `media-test` (Tailscale) | `nc -vz -w3 100.103.158.2 8096` | time-out | `Ncat: TIMEOUT.` | PASS |
+
+**Interpretatie:** 8096 is gebonden aan 10.20.27.102 en de nftables-chain `backends` laat alleen 10.20.27.101 door; via Tailscale blokkeert de ACL. Jellyfin is alleen bereikbaar via `jellyfin.pixelpeak.test`.
+
+---
+
+## PRX-03 – Database, backends en dashboard niet breed bereikbaar
+
+| # | Datum | Doel | Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 2026-11-19 | join-backend 8082 | `nc -vz -w3 10.20.27.102 8082` vanaf laptop | time-out | `Ncat: TIMEOUT.` | PASS |
+| 2 | – | PostgreSQL 5432 | `nc -vz -w3 10.20.27.102 5432` | geen listener | – | BLOCKED (week 9) |
+| 3 | – | kaartbackend 8081 (lab) | `nc -vz -w3 10.20.27.103 8081` vanaf laptop | time-out | – | open |
+| 4 | – | Traefik-dashboard | `curl -sI http://10.20.27.101:8080/` vanaf laptop | geen verbinding | – | open |
+
+---
+
+## WEB-01 – Uitnodigingspagina zonder login, lokaal en via Tailscale
 
 - **Datum / uitvoerder:** 2026-11-19 / Finn
-- **Actie:** vanaf de laptop `nc -vz -w3 10.20.27.102 8096`
-- **Verwacht:** time-out
-- **Werkelijk:** `Ncat: TIMEOUT.`
-- **Interpretatie:** 8096 is gebonden aan 10.20.27.102 en de nftables-chain `backends` laat alleen 10.20.27.101 door. Jellyfin is alleen bereikbaar via `jellyfin.pixelpeak.test` (Traefik).
-- **Status:** PASS (herhalen via Tailscale: `nc -vz -w3 100.103.158.2 8096` → time-out)
+
+| # | Ingang | Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- | --- |
+| 1 | lab | `curl -sI -H "Host: join.pixelpeak.test" http://10.20.27.101/` | 200, zonder login | 200 OK | PASS |
+| 2 | Tailscale | `curl -sI http://join.pixelpeak.test/` | 200, zonder login | 200 OK | PASS |
+
+```
+HTTP/1.1 200 OK
+Content-Length: 3755
+Content-Type: text/html
+Etag: "6afefe02-eab"
+Referrer-Policy: same-origin
+Server: nginx/1.30.6
+X-Content-Type-Options: nosniff
+X-Frame-Options: SAMEORIGIN
+```
+**Interpretatie:** zelfde ETag via beide ingangen; de security headers komen van de Traefik-middleware `secure-headers`.
+
+---
+
+## WEB-02 – Uitnodigingspagina op media01, alleen edge01 bereikt de backend
+
+- **Datum / uitvoerder:** 2026-11-19 / Finn
+
+| # | Bron | Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- | --- |
+| 1 | edge01 | `curl -sI http://10.20.27.102:8082` | 200 | 200 OK, ETag `6afefe02-eab` | PASS |
+| 2 | laptop | `nc -vz -w3 10.20.27.102 8082` | time-out | `Ncat: TIMEOUT.` | PASS |
+
+**Interpretatie:** de container draait op media01 (zelfde ETag als via Traefik); de nftables-chain `backends` dropt verkeer naar 8082 dat niet van 10.20.27.101 komt.
+
+---
+
+## JEL-01, JEL-02, IAM-01 t.e.m. IAM-06, MAP-01, MAP-02, FAIL-01
+
+BLOCKED tot week 9–10 (Authentik, OIDC, forward auth).
+
+---
+
+## MAP-03 – Kaartbackend niet rechtstreeks bereikbaar, vertrouwt geen identity-header
+
+| # | Datum | Bron | Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 2026-11-19 | `player-test` (Tailscale) | `nc -vz -w3 100.111.224.124 8081` | time-out | `Ncat: TIMEOUT.` | PASS |
+| 2 | – | laptop (lab) | `nc -vz -w3 10.20.27.103 8081` | time-out | – | open |
+| 3 | – | laptop | spoofing-curl met `X-authentik-*` op `map.pixelpeak.test` | 302 naar Authentik | – | BLOCKED (week 10) |
+
+---
+
+## MC-01 – Toegelaten en gewhiteliste playtester kan joinen
+
+- **Server:** `itzg/minecraft-server:2026.10.1-java21`, Minecraft 1.21.11, whitelist aan, `online-mode` aan
+- **Uitvoerders:** Delmar & Finn
+
+| # | Datum | Bron / identiteit | Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 2026-11-19 | edge01 (lab) | `nc -vz -w3 10.20.27.103 25565` | verbonden | `succeeded!` | PASS |
+| 2 | 2026-11-19 | `player-test` (Tailscale) | `nc -vz -w3 100.111.224.124 25565` | verbonden | `Connected` | PASS |
+| 3 | 2026-11-19 | gewhiteliste speler | joinen via Minecraft-client | binnen | lukt | PASS |
+| 4 | 2026-11-19 | game01 | `docker compose down` + `up -d` | wereld en whitelist behouden | volume `mc-data` behouden, start foutloos | PASS |
+| 5 | 2026-11-19 | game01 | `docker stats --no-stream` | binnen limiet (1,5 CPU, 2,5 GiB) | CPU ±12 %, RAM ±1,42 GiB | PASS |
+
+Bewijs: `../evidence/mc-01-lab-nc.png`, `../evidence/vpn-02-mc-access.png`, `../evidence/mc-persistence.png`, `../evidence/game01-docker-stats.png`
+
+---
+
+## MC-02 – Niet-toegelaten externe gebruiker bereikt Minecraft niet; RCON dicht
+
+| # | Datum | Bron / identiteit | Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 2026-11-19 | `media-test` (Tailscale) | `nc -vz -w3 100.111.224.124 25565` | time-out | `Ncat: TIMEOUT.` | PASS |
+| 2 | 2026-11-19 | edge01 (lab) | `nc -vz -w3 10.20.27.103 25575` | geweigerd | `Connection refused` | PASS |
+| 3 | gepland | `DelmarRamcic` tijdelijk van de whitelist, joinen via lab (10.20.27.103) | joinen | "You are not white-listed on this server" | voorbereiding ok (zie hieronder), join-poging nog uit te voeren | open |
+
+Bewijs: `../evidence/vpn-03-nc-game25565.png`, `../evidence/mc-rcon-closed.png`
+
+**Voorbereiding rij 3 (2026-11-19, game01):**
+```
+$ sudo docker exec --user 1000 mc mc-send-to-console whitelist remove DelmarRamcic
+$ sudo docker logs mc --tail 2
+[14:11:15] [Server thread/INFO]: Server empty for 60 seconds, pausing
+[14:11:46] [Server thread/INFO]: Removed DelmarRamcic from the whitelist
+```
+Opmerking: `mc-send-to-console` moet met `--user 1000` draaien; een commando dat binnenkomt terwijl de server nog opstart, geeft `An unexpected error occurred`.
+
+**Interpretatie:** netwerk (Tailscale-ACL) en applicatie (RCON uit) weigeren elk apart. Rij 3 toont nog de whitelist als tweede, applicatiespecifieke controle.
+
+---
+
+## Configuratiecontroles (zonder test-ID)
+
+| Datum | Controle | Resultaat |
+| --- | --- | --- |
+| 2026-11-17 | Tailscale admin-console → Machines | edge01, game01, media01 verbonden met `tag:edge`, `tag:game`, `tag:media`; `Expiry disabled`; geen subnetroutes of exit nodes (zie ADR-0003) |
+| 2026-11-12 | `sudo sshd -T` op de drie VM's | `permitrootlogin no`, `passwordauthentication no`, `kbdinteractiveauthentication no`, `allowgroups sshadmins` |
+| 2026-11-19 | Policy aangescherpt; alle VPN- en MC-tests opnieuw gedraaid | resultaten opgenomen in de tabellen hierboven (datum 2026-11-19) |
