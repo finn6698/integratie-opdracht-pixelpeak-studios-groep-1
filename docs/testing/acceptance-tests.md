@@ -233,3 +233,47 @@ De Minecraft-server is succesvol geïsoleerd en beveiligd op `game01` via Docker
 
 ### RES: Resource-meting (`docker stats`)
 ![Docker Stats Game01](../evidence/game01-docker-stats.png)
+
+
+### DNS-01 – Jellyfin, wereldkaart en Minecraft via Split DNS
+
+**Doel:** aantonen dat `pixelpeak.test` per ingang het juiste adres geeft: labadressen voor labclients, Tailscale-adressen voor tailnet-clients.
+
+- **Datum / uitvoerder:** 2026-11-17 / Finn
+- **Preconditie:** CoreDNS 1.14.7 op edge01 (host-modus, bind op 10.20.27.101 en 100.66.30.11); Split DNS in Tailscale: `pixelpeak.test` → 100.66.30.11
+
+| # | Ingang | Client / identiteit | Naam | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Tailscale | laptop, eigen account | jellyfin.pixelpeak.test | 100.66.30.11 | 100.66.30.11 | PASS |
+| 2 | Tailscale | laptop, eigen account | map.pixelpeak.test | 100.66.30.11 | 100.66.30.11 | PASS |
+| 3 | Tailscale | laptop, eigen account | minecraft.pixelpeak.test | 100.111.224.124 | 100.111.224.124 | PASS |
+| 4 | Lab | laptop, Tailscale uit, `resolvectl domain wlo1 ~pixelpeak.test` | jellyfin.pixelpeak.test | 10.20.27.101 | 10.20.27.101 | PASS |
+| 5 | Lab | idem | map.pixelpeak.test | 10.20.27.101 | 10.20.27.101 | PASS |
+| 6 | Lab | idem | minecraft.pixelpeak.test | 10.20.27.103 | 10.20.27.103 | PASS |
+
+**Bewijs (geredigeerd):**
+```
+# Tailscale aan – zonder @, dus via Split DNS
+$ dig jellyfin.pixelpeak.test +short
+100.66.30.11
+$ dig minecraft.pixelpeak.test +short
+100.111.224.124
+
+# Tailscale uit – labclient
+$ sudo resolvectl dns wlo1 10.20.27.101
+$ sudo resolvectl domain wlo1 '~pixelpeak.test'
+$ dig jellyfin.pixelpeak.test +short
+10.20.27.101
+$ dig minecraft.pixelpeak.test +short
+10.20.27.103
+$ dig map.pixelpeak.test +short
+10.20.27.101
+
+# CoreDNS-log op edge01 (vraag van de laptop via Tailscale)
+[INFO] 100.75.153.112:39508 - "A IN jellyfin.pixelpeak.test." NOERROR
+[INFO] 100.75.153.112:38996 - "A IN minecraft.pixelpeak.test." NOERROR
+```
+
+**Interpretatie:**
+- Dezelfde naam geeft een ander adres naargelang de ingang. Zo gaat webverkeer via Tailscale naar het Tailscale-entrypoint van Traefik, en via het lab naar het lab-entrypoint.
+- Tailnet-clients hoeven niets in te stellen: Tailscale stuurt alleen `pixelpeak.test` naar CoreDNS; andere domeinen blijven bij de normale
