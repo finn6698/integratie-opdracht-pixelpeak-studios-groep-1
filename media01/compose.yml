@@ -1,0 +1,39 @@
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:10.11.11
+    container_name: jellyfin
+    restart: unless-stopped
+    ports:
+      - "10.20.27.102:8096:8096"
+    volumes:
+      - jellyfin-config:/config
+      - jellyfin-cache:/cache
+      - /srv/media:/media:ro
+    extra_hosts:
+      - "auth.pixelpeak.test:10.20.27.101"   # nodig in week 9 voor OIDC
+    mem_limit: 1536m
+    cpus: 1.0
+    networks: [apps]
+
+  join:
+    image: nginx:1.30.6-alpine
+    container_name: join
+    restart: unless-stopped
+    ports:
+      - "10.20.27.102:8082:80"
+    volumes:
+      - ./join-page/html:/usr/share/nginx/html:ro
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+      - /tmp
+    mem_limit: 64m
+    networks: [apps]
+
+networks:
+  apps:
+
+volumes:
+  jellyfin-config:
+  jellyfin-cache:
