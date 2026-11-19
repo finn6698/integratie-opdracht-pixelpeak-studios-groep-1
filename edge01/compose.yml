@@ -9,10 +9,6 @@ services:
       - ./dns:/etc/coredns:ro
     mem_limit: 64m
 
-services:
-  coredns:
-    # ... zoals nu ...
-
   traefik:
     image: traefik:v3.7.15
     container_name: traefik
