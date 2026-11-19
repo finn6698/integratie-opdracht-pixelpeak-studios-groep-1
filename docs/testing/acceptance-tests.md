@@ -253,3 +253,59 @@ Uitvoerder: Delmar · Datum: 2026-11-19 · Vanaf: externe client (laptop) & lab-
 | **RCON** | 2026-11-19 | Lab-VM (`edge01`) naar `10.20.27.103:25575` | `nc -vz -w3 10.20.27.103 25575` (na aanscherping) | Poort 25575 gesloten / geweigerd | PASS | `../evidence/mc-rcon-closed.png` |
 | **PERS** | 2026-11-19 | `game01` container (`mc`) | `docker compose down` en `docker compose up -d` (na aanscherping) | Server start op met behoud van data en volume | PASS | `../evidence/mc-persistence.png` |
 | **RES** | 2026-11-19 | `game01` container (`mc`) | `docker stats --no-stream` (na aanscherping) | CPU- en RAM-gebruik binnen ingestelde limieten | PASS | `../evidence/game01-docker-stats.png` |
+
+
+### WEB-01 – Uitnodigingspagina zonder login, lokaal en via Tailscale
+
+- **Datum / uitvoerder:** 2026-11-19 / Finn
+- **Preconditie:** Traefik op edge01 (entrypoints `lab` en `tailnet`), join-container op media01
+- **Identiteit:** geen login nodig; laptop als labclient en als tailnet-client (eigen account)
+
+| # | Ingang | Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- | --- |
+| 1 | lab | `curl -sI -H "Host: join.pixelpeak.test" http://10.20.27.101/` | 200, zonder login | 200 OK | PASS |
+| 2 | Tailscale | `curl -sI http://join.pixelpeak.test/` | 200, zonder login | 200 OK | PASS |
+
+**Bewijs:** beide antwoorden met `ETag: "6afefe02-eab"` en de Traefik-headers `Referrer-Policy`, `X-Content-Type-Options`, `X-Frame-Options`.
+**Status:** PASS
+
+---
+
+### WEB-02 – Uitnodigingspagina draait op media01, alleen edge01 bereikt de backend
+
+- **Datum / uitvoerder:** 2026-11-19 / Finn
+
+| # | Bron | Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- | --- |
+| 1 | edge01 | `curl -sI http://10.20.27.102:8082` | 200 | 200 OK, `Server: nginx/1.30.6` | PASS |
+| 2 | laptop | `nc -vz -w3 10.20.27.102 8082` | time-out | `Ncat: TIMEOUT.` | PASS |
+
+**Interpretatie:** de container draait op media01 (rij 1, zelfde ETag als via Traefik). De nftables-chain `backends` op media01 dropt verkeer naar 8082 dat niet van 10.20.27.101 komt (rij 2).
+**Status:** PASS
+
+---
+
+### PRX-01 – Traefik routeert correct (deel 1: join-pagina)
+
+- **Datum / uitvoerder:** 2026-11-19 / Finn
+
+| Route | Lab | Tailscale | Status |
+| --- | --- | --- | --- |
+| join.pixelpeak.test | 200 | 200 | PASS |
+| jellyfin.pixelpeak.test | setup-wizard bereikbaar | – | gedeeltelijk |
+| auth.pixelpeak.test | – | – | BLOCKED (week 9) |
+| admin.pixelpeak.test | – | – | BLOCKED (week 10) |
+| map.pixelpeak.test | – | – | BLOCKED (week 8, kaart / week 10, forward auth) |
+
+**Status:** gedeeltelijk PASS. Aanvullen zodra de andere routes bestaan.
+
+---
+
+### PRX-02 – Jellyfin-poort 8096 niet rechtstreeks bereikbaar
+
+- **Datum / uitvoerder:** 2026-11-19 / Finn
+- **Actie:** vanaf de laptop `nc -vz -w3 10.20.27.102 8096`
+- **Verwacht:** time-out
+- **Werkelijk:** `Ncat: TIMEOUT.`
+- **Interpretatie:** 8096 is gebonden aan 10.20.27.102 en de nftables-chain `backends` laat alleen 10.20.27.101 door. Jellyfin is alleen bereikbaar via `jellyfin.pixelpeak.test` (Traefik).
+- **Status:** PASS (herhalen via Tailscale: `nc -vz -w3 100.103.158.2 8096` → time-out)
