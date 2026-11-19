@@ -8,3 +8,26 @@ services:
     volumes:
       - ./dns:/etc/coredns:ro
     mem_limit: 64m
+
+services:
+  coredns:
+    # ... zoals nu ...
+
+  traefik:
+    image: traefik:v3.7.15
+    container_name: traefik
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./traefik/dynamic:/etc/traefik/dynamic:ro
+      - traefik-logs:/var/log/traefik
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    mem_limit: 256m
+
+volumes:
+  traefik-logs:
