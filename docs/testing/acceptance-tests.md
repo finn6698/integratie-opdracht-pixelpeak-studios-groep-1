@@ -9,6 +9,7 @@
 5. Week 5 – Tailscale (MGT-01, VPN-04, VPN-01, VPN-03, VPN-04 gelaagd)
 6. GAME-01 – Minecraft
 7. DNS-01 – Split DNS
+8. Hertests na aanscherping (2026-11-19)
 
 ---
 
@@ -231,3 +232,24 @@ $ dig map.pixelpeak.test +short
 **Interpretatie:**
 - Dezelfde naam geeft een ander adres naargelang de ingang. Zo gaat webverkeer via Tailscale naar het Tailscale-entrypoint van Traefik, en via het lab naar het lab-entrypoint.
 - Tailnet-clients hoeven niets in te stellen: Tailscale stuurt alleen `pixelpeak.test` naar CoreDNS; andere domeinen blijven bij de normale resolver.
+
+---
+
+## Hertests na aanscherping (2026-11-19)
+
+Uitvoerder: Delmar · Datum: 2026-11-19 · Vanaf: externe client (laptop) & lab-VM (`edge01`)
+
+| ID | Datum | Identiteit / Bron | Actie / Commando | Werkelijk | Status | Bewijs |
+|----|-------|-------------------|------------------|-----------|--------|--------|
+| **VPN-01** | 2026-11-19 | `media-user` (`pixelpeakmediatest@gmail.com`) op laptop | `nc -vz -w3 100.66.30.11 80` (na aanscherping) | `Connection refused.` (geen time-out; pad naar `edge01` open) | PASS | `../evidence/VPN-01-nc-edge80.png` |
+| **VPN-01** | 2026-11-19 | `media-user` (`pixelpeakmediatest@gmail.com`) op laptop | `nc -vz -w3 100.103.158.2 8096` (na aanscherping) | `Ncat: TIMEOUT.` (geblokkeerd door Tailscale-ACL) | PASS | `../evidence/VPN-01-nc-media8096.png` |
+| **VPN-02** | 2026-11-19 | `playtester` (`pixelpeaktestplayer@gmail.com`) op laptop | `nc -vz -w3 100.111.224.124 25565` (na aanscherping) | `Ncat: Connected to 100.111.224.124:25565.` | PASS | `../evidence/mc-02-tailscale-nc.png` |
+| **VPN-02** | 2026-11-19 | `playtester` (`pixelpeaktestplayer@gmail.com`) op client | Minecraft / Tailscale verbinding naar `game01` (na aanscherping) | Toegang toegestaan voor speler | PASS | `../evidence/vpn-02-mc-access.png` |
+| **VPN-03** | 2026-11-19 | `media-user` (`pixelpeakmediatest@gmail.com`) op laptop | `nc -vz -w3 100.111.224.124 25565` (na aanscherping) | `Ncat: TIMEOUT.` (geblokkeerd door Tailscale-ACL) | PASS | `../evidence/vpn-03-nc-game25565.png` |
+| **VPN-04** | 2026-11-19 | `playtester` (`pixelpeaktestplayer@gmail.com`) op laptop | `nc -vz -w3 100.111.224.124 22` en `nc -vz -w3 100.103.158.2 22` (na aanscherping) | Beide geven `Ncat: TIMEOUT.` (geen SSH-toegang) | PASS | `../evidence/vpn-04-playtester-ssh.png` |
+| **VPN-04** | 2026-11-19 | `playtester` (`pixelpeaktestplayer@gmail.com`) op laptop | `nc -vz -w3 100.103.158.2 8096` en `nc -vz -w3 100.111.224.124 8081` (na aanscherping) | Beide geven `Ncat: TIMEOUT.` (geen directe backend-toegang) | PASS | `../evidence/vpn-04-playtester-backends.png` |
+| **MC-01** | 2026-11-19 | Lab-VM (`edge01`) naar `10.20.27.103:25565` | `nc -vz -w3 10.20.27.103 25565` (na aanscherping) | Verbinding met poort 25565 slaagt | PASS | `../evidence/mc-01-lab-nc.png` |
+| **MC-02** | 2026-11-19 | `playtester` (`pixelpeaktestplayer@gmail.com`) op laptop | `nc -vz -w3 100.111.224.124 25565` (na aanscherping) | `Ncat: Connected to 100.111.224.124:25565.` | PASS | `../evidence/mc-02-tailscale-nc.png` |
+| **RCON** | 2026-11-19 | Lab-VM (`edge01`) naar `10.20.27.103:25575` | `nc -vz -w3 10.20.27.103 25575` (na aanscherping) | Poort 25575 gesloten / geweigerd | PASS | `../evidence/mc-rcon-closed.png` |
+| **PERS** | 2026-11-19 | `game01` container (`mc`) | `docker compose down` en `docker compose up -d` (na aanscherping) | Server start op met behoud van data en volume | PASS | `../evidence/mc-persistence.png` |
+| **RES** | 2026-11-19 | `game01` container (`mc`) | `docker stats --no-stream` (na aanscherping) | CPU- en RAM-gebruik binnen ingestelde limieten | PASS | `../evidence/game01-docker-stats.png` |
