@@ -1,0 +1,30 @@
+entryPoints:
+  lab:
+    address: "10.20.27.101:80"
+  tailnet:
+    address: "100.66.30.11:80"
+  internal:
+    address: "127.0.0.1:8080"     # dashboard + ping, alleen via SSH-tunnel
+
+api:
+  dashboard: true
+
+ping:
+  entryPoint: internal
+
+providers:
+  file:
+    directory: /etc/traefik/dynamic
+    watch: true
+
+log:
+  level: INFO
+
+accessLog:
+  filePath: /var/log/traefik/access.log
+  format: json
+  fields:
+    names:
+      RequestPath: drop            # Jellyfin zet soms tokens in de URL
+    headers:
+      defaultMode: drop            # geen cookies of Authorization in logs
