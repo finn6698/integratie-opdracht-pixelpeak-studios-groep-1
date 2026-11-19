@@ -89,6 +89,21 @@
 - **Volgende keer:**
 - **Links:** commit … · issue #… · test …
 
+  #### 2026-11-19 – Finn – Traefik op edge01: time-out, daarna 504
+
+**Symptoom**
+`curl -v -H "Host: join.pixelpeak.test" http://10.20.27.101/` vanaf de laptop bleef hangen bij
+`Trying 10.20.27.101:80...` en gaf na 40 s `Connection timed out`.
+
+**Verwacht**
+Een HTTP-antwoord van Traefik (502 of 504, want de join-pagina draaide nog niet).
+
+**Onderzoek (in ketenvolgorde)**
+1. Hangt het vóór of na de TCP-verbinding? → vóór (`Trying...`): Traefik zelf antwoordt niet.
+2. Draait Traefik op edge01? → `sudo docker compose ps traefik` gaf:
+   ```
+   yaml: construct errors: line 12: mapping key "services" already defined at
+
 **Laag klaar?** ☐ … ☐ …
 
 ## Week 9 – Centrale identiteit
