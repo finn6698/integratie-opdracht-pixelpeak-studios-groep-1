@@ -1,22 +1,33 @@
 # Tailscale-beheer en policy
 
-## Beheer
+> E-mailadressen zijn in dit document vervangen door pseudoniemen (geen persoonsgegevens in Git).
+> De echte policy staat in de Tailscale-admin-console.
+
+| Pseudoniem | Rol |
+| --- | --- |
+| `owner` | owner-account van het tailnet (break-glass) |
+| `admin-delmar` | IT-admin, eigen account Delmar |
+| `admin-finn` | IT-admin, eigen account Finn |
+| `media-test` | testaccount media-user |
+| `player-test` | testaccount playtester |
+
+## 1. Beheer
 
 | Rol | Wie | Taken |
 | --- | --- | --- |
-| Owner (break-glass) | Pixel Peak, pixelpeakstudios1@gmail.com | niet voor dagelijks werk; enkel gebruiken als geen admin nog toegang heeft. Wachtwoord gekend door Delmar, niet gedocumenteerd. |
-| Admin | Delmar Ramcic, delmarramcic@icloud.com | policy wijzigen, gebruikers uitnodigen en verwijderen, auth keys |
-| Admin (reserve) | Finn Van Peteghem, finn.vanpeteghem2006@gmail.com | neemt over bij afwezigheid van Delmar; kan alles behalve eigenaarschap overdragen |
+| Owner (break-glass) | `owner` | niet voor dagelijks werk; alleen gebruiken als geen admin nog toegang heeft. Wachtwoord gekend door Delmar, niet gedocumenteerd. |
+| Admin | Delmar Ramcic (`admin-delmar`) | policy wijzigen, gebruikers uitnodigen en verwijderen, auth keys |
+| Admin (reserve) | Finn Van Peteghem (`admin-finn`) | neemt over bij afwezigheid van Delmar; kan alles behalve eigenaarschap overdragen |
 
-## Policy (Tailscale access controls)
+## 2. Policy
 
-Dit is de actuele policy uit de admin-console (HuJSON: commentaar en komma's na het laatste element zijn toegestaan). De standaardregel "allow all" en de standaardblokken `grants` en `ssh` zijn verwijderd. Toegang loopt enkel via de regels hieronder (deny by omission).
+Actuele policy uit de admin-console (HuJSON: commentaar en komma's na het laatste element zijn toegestaan). De standaardregel "allow all" en de standaardblokken `grants` en `ssh` zijn verwijderd. Toegang loopt alleen via de regels hieronder (deny by omission).
 
 ```hujson
 {
 	"groups": {
-		"group:it-admins":  ["delmarramcic@icloud.com", "finn.vanpeteghem2006@gmail.com"],
-		"group:mc-players": ["pixelpeaktestplayer@gmail.com"],
+		"group:it-admins":  ["<admin-delmar>", "<admin-finn>"],
+		"group:mc-players": ["<player-test>"],
 	},
 
 	"tagOwners": {
@@ -26,17 +37,20 @@ Dit is de actuele policy uit de admin-console (HuJSON: commentaar en komma's na 
 	},
 
 	"acls": [
+		// Elk tailnetlid: DNS en Traefik op edge01; Authentik beslist verder
 		{
 			"action": "accept",
 			"src":    ["autogroup:member"],
 			"dst":    ["tag:edge:53,80"],
 		},
+		// Alleen de Minecraft-groep: TCP 25565 op game01
 		{
 			"action": "accept",
 			"src":    ["group:mc-players"],
 			"proto":  "tcp",
 			"dst":    ["tag:game:25565"],
 		},
+		// IT-beheer: SSH naar de drie VM's
 		{
 			"action": "accept",
 			"src":    ["group:it-admins"],
@@ -48,7 +62,7 @@ Dit is de actuele policy uit de admin-console (HuJSON: commentaar en komma's na 
 	"tests": [
 		// Playtester: alleen Traefik en Minecraft (VPN-02, VPN-04)
 		{
-			"src":    "pixelpeaktestplayer@gmail.com",
+			"src":    "<player-test>",
 			"accept": ["tag:edge:80", "tag:game:25565"],
 			"deny": [
 				"tag:edge:22", "tag:media:22", "tag:media:8096",
@@ -58,7 +72,7 @@ Dit is de actuele policy uit de admin-console (HuJSON: commentaar en komma's na 
 		},
 		// Media-only: geen Minecraft, geen backends, geen SSH (VPN-03, MC-02)
 		{
-			"src":    "pixelpeakmediatest@gmail.com",
+			"src":    "<media-test>",
 			"accept": ["tag:edge:80"],
 			"deny": [
 				"tag:game:25565", "tag:media:8096", "tag:media:9000", "tag:media:22",
@@ -66,16 +80,16 @@ Dit is de actuele policy uit de admin-console (HuJSON: commentaar en komma's na 
 			],
 			"proto": "tcp",
 		},
-		// IT-admin (Finn): SSH ja, Minecraft en backends niet automatisch (MGT-01)
+		// IT-admin Finn: SSH ja, Minecraft en backends niet automatisch (MGT-01)
 		{
-			"src":    "finn.vanpeteghem2006@gmail.com",
+			"src":    "<admin-finn>",
 			"accept": ["tag:edge:22", "tag:media:22", "tag:game:22", "tag:edge:80"],
 			"deny":   ["tag:game:25565", "tag:media:8096", "tag:game:8081"],
 			"proto":  "tcp",
 		},
-		// IT-admin (Delmar): idem
+		// IT-admin Delmar: idem
 		{
-			"src":    "delmarramcic@icloud.com",
+			"src":    "<admin-delmar>",
 			"accept": ["tag:edge:22", "tag:media:22", "tag:game:22", "tag:edge:80"],
 			"deny":   ["tag:game:25565", "tag:media:8096", "tag:game:8081"],
 			"proto":  "tcp",
@@ -84,140 +98,110 @@ Dit is de actuele policy uit de admin-console (HuJSON: commentaar en komma's na 
 }
 ```
 
-Toelichting:
-- `group:it-admins`: SSH naar de drie VM's en het recht om tags toe te kennen. Minecraft en de backendpoorten krijgen ze **niet** automatisch (de tests hierboven bewijzen dat).
-- `group:mc-players`: de playtester; enkel TCP 25565 op `tag:game`.
-- Elk tailnetlid (`autogroup:member`) bereikt enkel DNS (53) en HTTP (80) op `tag:edge`.
-- Het `tests`-blok controleert bij elke opslag dat verboden toegang verboden blijft. Een opgeslagen policy betekent dus dat alle tests groen zijn, ook dat de IT-admins niet in `group:mc-players` zitten.
-- De owner beheert het tailnet en zit bewust niet in `group:it-admins`.
-- Nog niet getest met `proto: udp`: DNS op poort 53 via UDP (zie "Aanscherping").
+**Toelichting**
+- `autogroup:member`: elk tailnetlid bereikt alleen DNS (53) en HTTP (80) op `tag:edge`. Netwerktoegang tot Traefik geeft nog geen applicatierechten: Authentik beslist verder.
+- `group:mc-players`: alleen TCP 25565 op `tag:game`.
+- `group:it-admins`: SSH naar de drie VM's en het recht om tags toe te kennen. Minecraft en de backendpoorten krijgen ze **niet** automatisch.
+- De owner zit bewust niet in `group:it-admins`.
+- Het `tests`-blok draait bij elke opslag. Een opgeslagen policy betekent dat alle tests slagen, ook dat de IT-admins niet in `group:mc-players` zitten.
+- Nog niet getest: DNS op poort 53 via UDP (zie 3. Aanscherping).
 
-## Testidentiteiten
+## 3. Aanscherping (week 7)
+
+| Wijziging | Waarom | Status |
+| --- | --- | --- |
+| Regel `autogroup:member` → `tag:edge:53,80` splitsen in TCP (53, 80) en UDP (53) met `proto`, plus een UDP-test voor poort 53 | geen protocol-breder pad dan nodig | ☐ nog toe te passen |
+| Controleren dat er geen regel met `*` of `*:*` is en dat `grants` en `ssh` weg zijn | deny by omission | ☐ |
+| Alle policy-`tests` blijven groen na opslaan | aanscherping zet niets open | ☐ |
+
+### Wijzigingslog (tijdelijke wijzigingen)
+
+| Datum | Wijziging | Reden | Teruggedraaid |
+| --- | --- | --- | --- |
+| <datum> | eigen account tijdelijk in `group:mc-players` | testaccount heeft geen Minecraft-licentie; login-test (VPN-02, MC-01) met eigen account gedaan | ja, daarna uit de groep gehaald (te controleren in de admin-console) |
+
+> Let op: zolang een IT-admin in `group:mc-players` zit, faalt zijn policy-test (`deny tag:game:25565`) en weigert Tailscale op te slaan. Noteer hoe dat tijdens deze wijziging is opgelost (test tijdelijk aangepast?) en dat de test daarna weer volledig staat.
+
+## 4. Testidentiteiten
 
 | Rol | Tailscale-identiteit | Groep | Device | Gebruikt voor |
 | --- | --- | --- | --- | --- |
-| IT-admin | Delmar (eigen account) | group:it-admins | laptop Delmar | MGT-01, SSH-tests |
-| IT-admin | Finn (eigen account) | group:it-admins | laptop Finn | MGT-01 |
-| media-user | pixelpeakmediatest@gmail.com | – | laptop, profiel via `tailscale switch` | VPN-01, VPN-03 |
-| playtester | pixelpeaktestplayer@gmail.com | group:mc-players | laptop, profiel via `tailscale switch` | VPN-02, VPN-04, MC-01 |
+| IT-admin | `admin-delmar` | group:it-admins | laptop Delmar | MGT-01, SSH-tests |
+| IT-admin | `admin-finn` | group:it-admins | laptop Finn | MGT-01 |
+| media-user | `media-test` | – | laptop, profiel via `tailscale switch` | VPN-01, VPN-03 |
+| playtester | `player-test` | group:mc-players | laptop, profiel via `tailscale switch` | VPN-02, VPN-04, MC-01 |
 
-- Bij elke test staat de uitvoer van `tailscale status` in het bewijs, zodat zichtbaar is welke identiteit actief was.
+Bij elke test staat in het bewijs welke identiteit actief was (`tailscale switch --list` of `tailscale status`).
 
-## Padmeting locatie 1
+## 5. Padmetingen
 
-### Meting 1: 2026-11-17, campusnetwerk (wifi)
+### 5.1 Overzicht
+
+| Meting | Datum | Netwerk | UDP | NAT | Pad naar game01 | Latency |
+| --- | --- | --- | --- | --- | --- | --- |
+| Locatie 1, meting 1 | 2026-11-17 | campus-wifi | false | onbekend (geen STUN) | direct via labadres | 18 ms |
+| Locatie 1, meting 2 | 2026-11-19 | netwerk met gateway 10.10.0.1 | true | eenvoudig (`MappingVariesByDestIP: false`) | direct via labadres | 20 ms |
+| Locatie 2 | 2026-11-19 | iPhone-hotspot + NetBird | true | moeilijk (`MappingVariesByDestIP: true`) | eerst DERP (par), daarna direct via labadres | 53–62 ms (DERP), 60 ms (direct) |
+
+### 5.2 Locatie 1 (Delmar)
+
+**Meting 1: 2026-11-17, campusnetwerk (wifi), identiteit `admin-delmar`**
 ```text
-Delmar@Delmar:~$ tailscale status
-100.126.252.69   delmar   delmarramcic@   linux   -
+$ tailscale status
+100.126.252.69   delmar   admin-delmar@    linux   -
 100.66.30.11     edge01   tagged-devices   linux   -
 100.111.224.124  game01   tagged-devices   linux   -
 100.103.158.2    media01  tagged-devices   linux   -
 
-Delmar@Delmar:~$ tailscale ping game01
+$ tailscale ping game01
 pong from game01 (100.111.224.124) via 10.20.27.103:41641 in 18ms
 
-Delmar@Delmar:~$ tailscale netcheck
-Report:
--        UDP: false
--        IPv4: (no addr found)
--        IPv6: no, but OS has support
--        Nearest DERP: Amsterdam (ams: 15.8ms)
+$ tailscale netcheck
+        * UDP: false
+        * IPv4: (no addr found)
+        * IPv6: no, but OS has support
+        * Nearest DERP: Amsterdam (ams: 15.8ms)
 ```
 
-### Meting 2: 2026-11-19 09:01, ander netwerk (gateway 10.10.0.1)
-Identiteit: testaccount `pixelpeaktestplayer@` (laptop `delmar-1`). De playtester ziet media01 niet, wat klopt met de ACL.
-```text
-Delmar@Delmar:~$ tailscale status
-100.79.234.59    delmar-1  pixelpeaktestplayer@  linux  -
-100.66.30.11     edge01    tagged-devices        linux  -
-100.84.175.32    finn-1    pixelpeaktestplayer@  linux  offline, last seen 1d ago
-100.111.224.124  game01    tagged-devices        linux  -
+**Meting 2: 2026-11-19 09:01, netwerk met gateway 10.10.0.1, identiteit `player-test` (laptop `delmar-1`)**
 
-Delmar@Delmar:~$ tailscale ping game01
+De playtester ziet media01 niet in `tailscale status`; dat klopt met de ACL.
+```text
+$ tailscale status
+100.79.234.59    delmar-1  player-test@     linux  -
+100.66.30.11     edge01    tagged-devices   linux  -
+100.84.175.32    finn-1    player-test@     linux  offline, last seen 1d ago
+100.111.224.124  game01    tagged-devices   linux  -
+
+$ tailscale ping game01
 pong from game01 (100.111.224.124) via 10.20.27.103:41641 in 20ms
 
-Delmar@Delmar:~$ tailscale netcheck
-Report:
+$ tailscale netcheck
         * UDP: true
-        * IPv4: yes, 193.x.x.x:35965        (publiek adres geredigeerd)
+        * IPv4: yes, 193.x.x.x:xxxxx
         * IPv6: no, but OS has support
         * MappingVariesByDestIP: false
         * PortMapping:
         * Nearest DERP: London
-        * DERP latency: lhr 25.7 ms, fra 26.2 ms, ams 28.1 ms, par 28.9 ms, nue 31.5 ms (overige regio's weggelaten)
+        * DERP latency: lhr 25.7 ms, fra 26.2 ms, ams 28.1 ms, par 28.9 ms, nue 31.5 ms (rest weggelaten)
 ```
 
-### Verklaring
-- **Pad:** in beide metingen **direct**, geen DERP en geen peer-relay. `tailscale ping` loopt via het labadres `10.20.27.103:41641` (18 en 20 ms).
-- **Waarom direct:** de laptop kan op beide netwerken het labadres van game01 rechtstreeks bereiken. Tailscale gebruikt dan dat lokale endpoint, dus hole punching is niet nodig. Het pad zegt daarom weinig over de verbinding vanaf het internet.
-- **NAT en firewall, meting 1:** `UDP: false` en geen IPv4-adres. Waarschijnlijk blokkeert dat netwerk uitgaand UDP naar de STUN-servers, zodat hole punching naar buiten daar niet zou lukken. DERP in Amsterdam (15,8 ms) blijft bereikbaar als terugval.
-- **NAT en firewall, meting 2:** `UDP: true`, een publiek IPv4-adres en `MappingVariesByDestIP: false`. Dat wijst op een eenvoudige NAT (dezelfde poortmapping voor elke bestemming), waarmee hole punching normaal lukt. `PortMapping` is leeg: er is geen UPnP of NAT-PMP. De dichtstbijzijnde DERP is Londen (25,7 ms).
-- **Gevolg voor Minecraft:** direct is de latency laag (18 à 20 ms). Via DERP komt er relay-latency bij, een tiental ms extra naar Londen of Amsterdam.
-- **Beperking:** beide metingen liepen op netwerken met toegang tot het labadres. Meet daarom ook via een mobiele hotspot, waar het labadres onbereikbaar is. Pas daar tonen `status` en `ping` `direct <publiek-ip:poort>` of `relay "<regio>"`.
+**Verklaring locatie 1**
+- **Pad:** in beide metingen direct, zonder DERP of peer relay, via het labadres `10.20.27.103:41641` (18 en 20 ms).
+- **Waarom direct:** de laptop bereikt op beide netwerken het labadres van game01 rechtstreeks. Tailscale gebruikt dat lokale endpoint, dus hole punching via het internet is niet nodig.
+- **Meting 1:** `UDP: false` en geen publiek IPv4-adres: het netwerk blokkeert waarschijnlijk uitgaand UDP naar de STUN-servers. Hole punching naar buiten zou daar niet lukken; DERP Amsterdam (15,8 ms) blijft bereikbaar als terugval.
+- **Meting 2:** `UDP: true`, publiek IPv4 en `MappingVariesByDestIP: false`: een eenvoudige NAT, waarmee hole punching normaal lukt. Geen UPnP of NAT-PMP. Dichtste DERP: Londen (25,7 ms).
+- **Beperking:** beide metingen hadden toegang tot het labadres; daarom volgde een meting op een mobiele hotspot (locatie 2).
 
-## Padmeting locatie 2
-
-Wordt aangevuld (hotspot of andere locatie), samen met de zichtbaarheidstabel en de ADR "geen subnetrouter".
-
-## Aanscherping van de policy (week 7)
-
-| Wijziging | Waarom | Status |
-| --- | --- | --- |
-| Regel `autogroup:member` → `tag:edge:53,80` splitsen in TCP (53, 80) en UDP (53) met `proto`, en een UDP-test voor poort 53 toevoegen | geen protocol-breder pad dan nodig | ☐ nog toe te passen (de live regel heeft nog geen `proto`) |
-| Controle dat er geen regel met `*` of `*:*` is en dat `grants` en `ssh` uit de template weg zijn | deny by omission | ☐ |
-| Alle policy-`tests` blijven groen na opslaan | aanscherping zet niets open | ☐ (de `tests` zijn aanwezig: playtester, media-only en beide IT-admins) |
-
-### Tijdelijke wijzigingen (wijzigingslog)
-
-| Datum | Wijziging | Reden | Teruggedraaid |
-| --- | --- | --- | --- |
-| datum aanvullen | eigen account tijdelijk in `group:mc-players` | het testaccount heeft geen Minecraft-licentie; de login-test (VPN-02, MC-01) is met een eigen account gedaan | ja, daarna weer uit de groep gehaald (controleren in de admin-console) |
-
-## Beheer en offboarding
-
-### A. Offboarding van één gebruiker (tijdens het project)
-Bijvoorbeeld een playtester die stopt, of een testaccount dat niet meer nodig is.
-
-1. **Minecraft-netwerktoegang intrekken:** e-mailadres verwijderen uit `group:mc-players` in Access controls → Save (de policy-`tests` moeten nog slagen).
-2. **Gebruiker verwijderen of schorsen:** admin-console → Users → ⋯ → Suspend (tijdelijk) of Remove (definitief).
-3. **Devices van die gebruiker verwijderen:** Machines → device → ⋯ → Remove.
-4. **Minecraft-whitelist:** `docker exec mc mc-send-to-console whitelist remove <spelernaam>` op game01.
-5. **Authentik:** groepen afnemen, account deactiveren, sessies verwijderen (zie `enrollment-lifecycle.md`).
-6. **Controle:** `nc -vz -w3 10.20.27.103 25565` → time-out; `tailscale status` toont het device niet meer.
-7. **Loggen:** datum, wie en welke stappen in `process-log.md`; het Tailscale-auditlog (Logs → Configuration) bevestigt de wijziging.
-
-### B. Opruimen na de opdracht
-Uitvoeren na de verdediging (week 12).
-
-| # | Actie | Waar | Gedaan |
-| --- | --- | --- | --- |
-| 1 | Nodes edge01, media01, game01 verwijderen | admin-console → Machines → Remove | ☐ |
-| 2 | Tailscale op de VM's uitloggen: `sudo tailscale logout` | elke VM | ☐ |
-| 3 | Testaccounts (media-test, player-test) uit het tailnet verwijderen | Users → Remove | ☐ |
-| 4 | Extra profielen op laptops verwijderen: `tailscale logout` per profiel | eigen laptop | ☐ |
-| 5 | Alle auth keys intrekken | Settings → Keys → Revoke | ☐ |
-| 6 | Finn en Delmar uit het project-tailnet verwijderen | Users → Remove | ☐ |
-| 7 | Policy terugzetten of tailnet verwijderen | Access controls / Settings | ☐ |
-| 8 | Testaccounts bij de loginprovider (Google) verwijderen | provider | ☐ |
-| 9 | Owner-account: wachtwoord wijzigen of account verwijderen (door Delmar) | provider | ☐ |
-| 10 | Proxmox-snapshots die we zelf maakten verwijderen: `qm listsnapshot <vmid>`, `qm delsnapshot <vmid> <naam>` | Proxmox | ☐ |
-
-**Controle na opruimen:** `tailscale status` op de laptops toont het project-tailnet niet meer; de admin-console toont geen machines en geen keys.
-
-### C. Bij een gelekt secret (bv. auth key in Git of chat)
-1. Key meteen intrekken (Settings → Keys → Revoke).
-2. Nieuwe key maken als die nog nodig is.
-3. Incident documenteren in `process-log.md` zonder de key te herhalen.
-
-
-### Padmeting – locatie 2 (iPhone-hotspot)
+### 5.3 Locatie 2 (Finn, iPhone-hotspot)
 
 - **Datum / uitvoerder:** 2026-11-19 / Finn
 - **Netwerk:** mobiele hotspot (gateway 172.20.10.1, laptop 172.20.10.7), publiek IPv4 46.x.x.x (geredigeerd)
 - **Extra:** NetBird-VPN van de school actief op de laptop (geeft toegang tot het labnetwerk 10.20.0.0/16)
-- **Identiteit:** eigen Tailscale-account
+- **Identiteit:** `admin-finn`
 
-#### `tailscale netcheck`
+**`tailscale netcheck`**
+
 | Gegeven | Waarde | Betekenis |
 | --- | --- | --- |
 | UDP | true | UDP werkt; DERP en directe pogingen mogelijk |
@@ -225,27 +209,26 @@ Uitvoeren na de verdediging (week 12).
 | PortMapping | geen | geen UPnP/NAT-PMP op de hotspot |
 | Nearest DERP | Amsterdam (37,6 ms) | Parijs en Londen even snel |
 
-#### Paden
+**Paden**
+
 | Doel | Eerste pings | Uiteindelijk pad | Latency |
 | --- | --- | --- | --- |
 | edge01 (100.66.30.11) | DERP (ams), 184 → 61 ms | direct via 10.20.27.101:41641 | 37 ms |
-| game01 (100.111.224.124) | DERP (par), 152 → 53–62 ms, 5 pings zonder direct pad | direct via 10.20.27.103:41641 (na meer pings) | 60 ms |
+| game01 (100.111.224.124) | DERP (par), 152 → 53–62 ms; na 5 pings geen direct pad | direct via 10.20.27.103:41641 (na meer pings) | 60 ms |
 | media01 (100.103.158.2) | niet gemeten | – | – |
 
-#### Hypothesen: waarom werd game01 later direct dan edge01?
+**Hypothesen: waarom werd game01 later direct dan edge01?**
 1. **Firewall op game01 blokkeert udp/41641** → verworpen. De regel `udp dport 41641 accept` is aanwezig (teller: 266 pakketten) en `tailscaled` luistert op `0.0.0.0:41641` en `[::]:41641`.
 2. **Te weinig pings** → bevestigd. Met `tailscale ping -c 20 game01` kwam `via 10.20.27.103:41641` in 60 ms.
 
-#### Conclusie
-- Tailscale start altijd via een DERP-relay en schakelt over naar direct zodra hole punching lukt; dat kan enkele seconden duren.
+**Conclusie locatie 2**
+- Tailscale start via een DERP-relay en schakelt over naar direct zodra een direct pad lukt; dat kan enkele seconden duren.
 - Op de hotspot lukt een direct pad **via het internet** niet (moeilijke NAT). Beide "directe" paden lopen via de **labadressen** (10.20.27.101/103), bereikbaar dankzij de NetBird-VPN van de school: Tailscale binnen NetBird.
 - Daardoor is direct (37–60 ms) nauwelijks sneller dan DERP (53–62 ms): de NetBird-tunnel voegt zelf een omweg toe.
-- Zonder NetBird verwachten we op de hotspot DERP-only (te verifiëren door NetBird even uit te zetten).
-- **Gevolg voor Minecraft:** ±55–60 ms latency; speelbaar, maar trager dan een direct pad in het lab.
-- **Veiligheid:** ook via DERP of NetBird blijft het Tailscale-verkeer end-to-end versleuteld (WireGuard); de relay ziet alleen versleutelde pakketten, bron/doel-node en volume.
+- Zonder NetBird verwachten we op de hotspot DERP-only (nog te verifiëren door NetBird even uit te zetten).
 
-#### Bewijs (geredigeerd)
-```
+**Bewijs (geredigeerd)**
+```text
 $ tailscale netcheck
         * UDP: true
         * IPv4: yes, 46.x.x.x:xxxx
@@ -269,10 +252,72 @@ $ tailscale ping -c 20 game01
 ...
 pong from game01 (100.111.224.124) via 10.20.27.103:41641 in 60ms
 
-# game01
+# op game01
 $ sudo nft list ruleset | grep 41641
     udp dport 41641 counter packets 266 bytes 21186 accept
 $ sudo ss -ulpn | grep tailscaled
 UNCONN 0 0 0.0.0.0:41641 0.0.0.0:* users:(("tailscaled",...))
 UNCONN 0 0    [::]:41641    [::]:* users:(("tailscaled",...))
 ```
+
+### 5.4 Algemene conclusie padmetingen
+- Waar het labadres bereikbaar is (campus, of via NetBird), gebruikt Tailscale dat als direct endpoint: lage latency (18–20 ms op de campus).
+- Op een netwerk met moeilijke NAT (hotspot) valt Tailscale terug op DERP; het werkt, met hogere latency.
+- **Gevolg voor Minecraft:** op de campus 18–20 ms; extern via DERP of NetBird ongeveer 55–60 ms. Speelbaar, maar merkbaar trager.
+- **Veiligheid:** ook via DERP of NetBird blijft het Tailscale-verkeer end-to-end versleuteld (WireGuard); een relay ziet alleen versleutelde pakketten, bron/doel-node en volume.
+- Waarom geen subnetrouter: zie ADR in `docs/architecture/decisions/`.
+
+## 6. Zichtbaarheidstabel
+
+Wie ziet wat van een Tailscale-verbinding van een client naar een PixelPeak-dienst?
+
+| Waarnemer | Ziet wel | Ziet niet | Waarom / bewijs |
+| --- | --- | --- | --- |
+| **Lokaal netwerk** (campus-wifi, hotspot) | dat de laptop versleuteld UDP (WireGuard) of HTTPS naar Tailscale/DERP stuurt; doel-IP's van DERP of NetBird; volume en timing | inhoud, Tailscale-adressen (100.x), welke dienst, hostnames | WireGuard versleutelt alles binnen de tunnel |
+| **ISP** (thuisprovider, mobiele operator) | publiek IP van de client, publieke IP's van DERP of NetBird, volume, timing | inhoud, tailnet-adressen, `pixelpeak.test`-namen | DNS voor `pixelpeak.test` loopt via de tunnel naar CoreDNS (Split DNS), niet via de ISP |
+| **NetBird (VPN van de school)** | Tailscale-UDP (41641) van de laptop naar 10.20.27.101/103, volume, timing | inhoud van het Tailscale-verkeer | Tailscale binnen NetBird (zie 5.3) |
+| **Tailscale-coördinatieserver** | gebruikers, devices, tags, policy, publieke sleutels, endpoints, wie online is | inhoud van het verkeer, private sleutels | private sleutels blijven op de nodes |
+| **DERP-relay** (ams, par) | versleutelde pakketten, welke twee nodes communiceren, volume, timing | inhoud | end-to-end WireGuard; DERP stuurt alleen door (gemeten: game01 via par, edge01 via ams) |
+| **Bestemmingsdienst** (Traefik, Minecraft, CoreDNS) | Tailscale-bron-IP (100.x), gevraagde hostname, applicatiedata | echt publiek IP en thuisnetwerk van de client | CoreDNS-log toont queries van 100.75.153.112 |
+| **Authentik** (na login) | gebruikersnaam, groepen, logintijdstip, bron-IP zoals Traefik het doorgeeft | het netwerkpad van de client | identiteit staat los van het netwerk; audit-events |
+
+**Conclusies**
+- Buitenstaanders (lokaal netwerk, ISP, relays) zien **dat** er verkeer is, niet **wat** of **naar welke dienst**.
+- De Tailscale-coördinatieserver kent de metadata (wie, welk device, welke policy), niet de inhoud.
+- De bestemmingsdienst ziet het tailnet-adres, niet het echte IP.
+- Zonder TLS (buiten scope) is het verkeer op het labnetwerk tussen edge01 en de backends onversleuteld HTTP. Dat staat als risico in het risicoregister.
+
+## 7. Offboarding en opruimen
+
+### A. Offboarding van één gebruiker (tijdens het project)
+Bijvoorbeeld een playtester die stopt, of een testaccount dat niet meer nodig is.
+
+1. **Minecraft-netwerktoegang intrekken:** account verwijderen uit `group:mc-players` in Access controls → Save (de policy-`tests` moeten nog slagen).
+2. **Gebruiker verwijderen of schorsen:** admin-console → Users → ⋯ → Suspend (tijdelijk) of Remove (definitief).
+3. **Devices van die gebruiker verwijderen:** Machines → device → ⋯ → Remove.
+4. **Minecraft-whitelist:** `sudo docker exec mc mc-send-to-console whitelist remove <spelernaam>` op game01.
+5. **Authentik:** groepen afnemen, account deactiveren, sessies verwijderen (zie `enrollment-lifecycle.md`).
+6. **Controle:** als die gebruiker `nc -vz -w3 100.111.224.124 25565` → time-out; `tailscale status` toont het device niet meer.
+7. **Loggen:** datum, wie en welke stappen in `process-log.md`; het Tailscale-auditlog (Logs → Configuration) bevestigt de wijziging.
+
+### B. Opruimen na de opdracht (na de verdediging, week 12)
+
+| # | Actie | Waar | Gedaan |
+| --- | --- | --- | --- |
+| 1 | Nodes edge01, media01, game01 verwijderen | admin-console → Machines → Remove | ☐ |
+| 2 | Tailscale op de VM's uitloggen: `sudo tailscale logout` | elke VM | ☐ |
+| 3 | Testaccounts (`media-test`, `player-test`) uit het tailnet verwijderen | Users → Remove | ☐ |
+| 4 | Extra profielen op laptops verwijderen: `tailscale logout` per profiel | eigen laptop | ☐ |
+| 5 | Alle auth keys intrekken | Settings → Keys → Revoke | ☐ |
+| 6 | Finn en Delmar uit het project-tailnet verwijderen | Users → Remove | ☐ |
+| 7 | Policy terugzetten of tailnet verwijderen | Access controls / Settings | ☐ |
+| 8 | Testaccounts bij de loginprovider (Google) verwijderen | provider | ☐ |
+| 9 | Owner-account: wachtwoord wijzigen of account verwijderen (door Delmar) | provider | ☐ |
+| 10 | Eigen Proxmox-snapshots verwijderen: `qm listsnapshot <vmid>`, `qm delsnapshot <vmid> <naam>` | Proxmox | ☐ |
+
+**Controle na opruimen:** `tailscale status` op de laptops toont het project-tailnet niet meer; de admin-console toont geen machines en geen keys.
+
+### C. Bij een gelekt secret (bv. auth key in Git of chat)
+1. Key meteen intrekken (Settings → Keys → Revoke).
+2. Nieuwe key maken als die nog nodig is.
+3. Incident documenteren in `process-log.md` zonder de key te herhalen.
