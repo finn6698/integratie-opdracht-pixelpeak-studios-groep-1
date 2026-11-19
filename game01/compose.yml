@@ -1,14 +1,16 @@
+# game01: Minecraft (host-netwerk) + wereldkaart (nginx, enkel voor edge01)
+# Spelernamen staan in .env (niet in Git): MC_WHITELIST=naam1,naam2  MC_OPS=naam1
 services:
   minecraft:
     image: itzg/minecraft-server:2026.10.1-java21
     container_name: mc
     restart: unless-stopped
     stop_grace_period: 60s
-    network_mode: "host"          # <--- Dit lost het Tailscale/Docker routingprobleem direct op
+    network_mode: "host"             # luistert rechtstreeks op de host: 25565 loopt via de INPUT-chain van nftables
     environment:
-      EULA: "TRUE"               # expliciete aanvaarding, zie ADR
+      EULA: "TRUE"                   # expliciete aanvaarding, zie ADR-0004
       TYPE: VANILLA
-      VERSION: "1.21.11"         # laatste 1.21-release (Java 21); 26.x vraagt Java 25
+      VERSION: "1.21.11"             # laatste 1.21-release (Java 21); 26.x vraagt Java 25
       MEMORY: 2G
       MAX_PLAYERS: 5
       VIEW_DISTANCE: 6
@@ -16,14 +18,35 @@ services:
       ONLINE_MODE: "TRUE"
       ENABLE_WHITELIST: "TRUE"
       ENFORCE_WHITELIST: "TRUE"
-      ENABLE_RCON: "false"       # standaard staat RCON AAN in dit image
-      WHITELIST: "DelmarRamcic"
-      OPS: "DelmarRamcic"
+      ENABLE_RCON: "false"           # standaard staat RCON AAN in dit image
+      WHITELIST: "${MC_WHITELIST:-}"
+      OPS: "${MC_OPS:-}"
       CREATE_CONSOLE_IN_PIPE: "true"
     volumes:
       - mc-data:/data
     mem_limit: 2560m
     cpus: 1.5
+
+  map:
+    image: nginx:1.28-alpine         # gepinde tag; controleer op Docker Hub dat ze bestaat
+    container_name: map
+    restart: unless-stopped
+    ports:
+      - "10.20.27.103:8081:80"       # enkel op het labadres; nftables (prerouting) laat alleen EDGE_IP door
+    volumes:
+      - ./world-map/output:/usr/share/nginx/html:ro
+    mem_limit: 256m
+
+  # Eenmalige renderer, alleen met: docker compose --profile render run --rm renderer
+  # Vul image en opties in volgens de documentatie van de gekozen renderer (na goedkeuring van de docent).
+  renderer:
+    profiles: ["render"]
+    image: <renderer-image>:<tag>    # bv. uNmINeD CLI of BlueMap CLI
+    volumes:
+      - mc-data:/world:ro            # wereld enkel lezen
+      - ./world-map/output:/output   # kaart komt hier (niet in Git, zie .gitignore)
+    cpus: 1
+    mem_limit: 1g
 
 volumes:
   mc-data:
