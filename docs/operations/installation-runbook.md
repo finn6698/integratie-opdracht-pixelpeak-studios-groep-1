@@ -68,3 +68,58 @@ Er is **geen** `--advertise-routes` en **geen** `--advertise-exit-node` gebruikt
 | Gedownload op | 2026-11-19, door Finn |
 | In Git | **nee**: mediabestanden staan alleen op media01 (`*.mp4` in `.gitignore`) |
 |
+
+
+## media01 – Jellyfin
+
+### Versie en container
+| Gegeven | Waarde |
+| --- | --- |
+| Image | `jellyfin/jellyfin:10.11.11` |
+| Compose-service | `jellyfin` (container `jellyfin`) in `media01/compose.yml` |
+| Poort | `10.20.27.102:8096` – alleen bereikbaar vanaf edge01 (nftables-chain `backends`) |
+| Volumes | `jellyfin-config:/config`, `jellyfin-cache:/cache`, `/srv/media:/media:ro` |
+| Limieten | `mem_limit: 1536m`, `cpus: 1.0` |
+| Extra | `extra_hosts: auth.pixelpeak.test → 10.20.27.101` (nodig voor OIDC in week 9) |
+| Publieke URL | `http://jellyfin.pixelpeak.test` (via Traefik, lab- en tailnet-entrypoint) |
+
+### Installatie
+```bash
+cd ~/pixelpeak && git pull && cd media01
+sudo docker compose config > /dev/null && echo OK
+sudo docker compose up -d jellyfin
+sudo docker compose ps jellyfin
+sudo ss -tlnp | grep 8096          # 10.20.27.102:8096, niet 0.0.0.0
+```
+
+### Setup-wizard (eenmalig, via `http://jellyfin.pixelpeak.test`)
+- Server name: `PixelPeak Media`
+- Break-glassaccount: `pp-breakglass` (lokaal admin; wachtwoord in de teamwachtwoordmanager, niet in Git). Alleen gebruiken als Authentik niet beschikbaar is.
+- Library: type Movies, naam `Films` → `/media/films` (read-only mount)
+
+### Instellingen na de wizard
+| Waar | Instelling | Waarom |
+| --- | --- | --- |
+| Dashboard → Networking → Known proxies | `10.20.27.101` | Jellyfin vertrouwt `X-Forwarded-For` alleen van Traefik en ziet zo het echte client-IP |
+| Dashboard → Networking → LAN networks | `10.20.0.0/16, 100.64.0.0/10` | lab- en Tailscale-clients gelden als lokaal → geen internet-bitratelimiet, direct play |
+| Dashboard → Playback → Transcoding | hardware acceleration: None | opdracht: geen hardware acceleration |
+| Dashboard → Playback → Streaming | internet-bitratelimiet leeg | voorkomt onnodige transcoding |
+
+Na wijzigingen in Networking: `sudo docker compose restart jellyfin`.
+
+### Controle
+```bash
+# vanaf edge01: backend bereikbaar
+curl -sI http://10.20.27.102:8096/health          # 200
+
+# vanaf laptop: alleen via Traefik
+curl -sI http://jellyfin.pixelpeak.test/          # 302 → web/ (Server: Kestrel)
+nc -vz -w3 10.20.27.102 8096                      # time-out
+```
+In de browser: testbestand afspelen → Playback info → **Direct playing**.
+
+### Bekend probleem
+Eerste afspeeltest transcodeerde ("video's bitrate exceeds the limit"): Jellyfin zag de client als extern. Opgelost met de LAN networks hierboven (zie process-log, 2026-11-19, en JEL-01 rij 1a/1b).
+
+### Week 9 (volgt)
+SSO-plugin, OIDC-koppeling met Authentik, rol `pp-media-users`.
