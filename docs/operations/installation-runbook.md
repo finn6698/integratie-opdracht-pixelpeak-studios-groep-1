@@ -123,3 +123,85 @@ Eerste afspeeltest transcodeerde ("video's bitrate exceeds the limit"): Jellyfin
 
 ### Week 9 (volgt)
 SSO-plugin, OIDC-koppeling met Authentik, rol `pp-media-users`.
+
+## media01 – Authentik
+
+### Versie en containers
+| Gegeven | Waarde |
+| --- | --- |
+| Image server/worker | `ghcr.io/goauthentik/server:2026.8.5` |
+| Database | `postgres:16-alpine` (container `authentik-db`) |
+| Redis | niet meer nodig sinds Authentik 2025.10 |
+| Compose-services | `postgresql`, `server`, `worker` in `media01/compose.yml` |
+| Poort | `10.20.27.102:9000` (server) – alleen bereikbaar vanaf edge01 |
+| Netwerken | `authentik` (server, worker); `authentik-db` (`internal: true`: postgresql, server, worker) |
+| Limieten | server 1536m, worker 768m, postgresql 512m |
+| Publieke URL | `http://auth.pixelpeak.test` (Traefik-router `authentik`) |
+| Afwijkingen van de officiële compose | zie ADR-0005 |
+
+### Secrets
+In `media01/.env` (chmod 600, niet in Git):
+```bash
+echo "PG_PASS=$(openssl rand -base64 36 | tr -d '\n')" >> .env
+echo "AUTHENTIK_SECRET_KEY=$(openssl rand -base64 60 | tr -d '\n')" >> .env
+chmod 600 .env
+```
+
+### Installatie
+```bash
+cd ~/pixelpeak && git pull && cd media01
+sudo docker compose config > /dev/null && echo OK
+sudo docker compose up -d
+sudo docker compose ps                    # server en worker na ±1 min healthy
+sudo docker compose logs -f server        # wacht op /health/live/ status 200
+```
+De eerste start duurt enkele minuten (databasemigraties).
+
+### Initiële setup
+- Start via `http://auth.pixelpeak.test/` (niet rechtstreeks via `/if/flow/initial-setup/`: dat geeft "Request has been denied" in 2026.8).
+- Break-glassaccount: `akadmin`, e-mail `akadmin@pixelpeak.test`, wachtwoord in de teamwachtwoordmanager. Niet voor dagelijks gebruik.
+- Herstel als het wachtwoord kwijt is (op media01):
+  ```bash
+  sudo docker compose exec worker ak create_recovery_key 10 akadmin
+  ```
+  De herstel-URL is 10 minuten geldig en wordt als secret behandeld.
+
+### Embedded outpost
+Applications → Outposts → authentik Embedded Outpost → Advanced settings:
+```yaml
+authentik_host: http://auth.pixelpeak.test/
+```
+
+### Groepen
+| Groep | Bijzonderheid |
+| --- | --- |
+| `pp-pending-players` | nieuwe kandidaten via enrollment, geen rechten |
+| `pp-playtesters` | goedgekeurde playtesters |
+| `pp-map-viewers` | toegang wereldkaart |
+| `pp-media-users` | toegang Jellyfin |
+| `pp-it-admins` | Is superuser (IT beheert uitnodigingen en groepen) |
+
+### Gebruikers
+| Username | Type | Groep | Doel |
+| --- | --- | --- | --- |
+| `finn` | Internal | `pp-it-admins` | dagelijks beheer |
+| `delmar` | Internal | `pp-it-admins` | dagelijks beheer |
+| `t-admin` | Internal | `pp-it-admins` | test IAM-01 (TOTP) |
+| `t-media` | Internal | `pp-media-users` | test JEL-01, VPN-01 |
+| `t-map` | Internal | `pp-map-viewers` | test MAP-01 |
+| `t-player` | External | `pp-playtesters` | test JEL-02, VPN-04, MAP-02 |
+| `t-pending` | External | `pp-pending-players` | test IAM-05 |
+
+E-mailadressen: `<username>@pixelpeak.test` (fictief; geen mailserver). Wachtwoorden: labowachtwoorden in de wachtwoordmanager, nergens anders gebruikt, niet in Git.
+
+### Controle
+```bash
+# media01
+sudo ss -tlnp | grep -E '9000|5432'          # alleen 10.20.27.102:9000
+sudo docker inspect authentik-worker --format '{{json .Mounts}}'   # []
+sudo docker stats --no-stream
+
+# laptop
+curl -sI http://auth.pixelpeak.test/          # 302 → /flows/-/default/authentication/
+nc -vz -w3 10.20.27.102 9000                  # time-out
+```
