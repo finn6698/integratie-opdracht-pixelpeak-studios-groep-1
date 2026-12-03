@@ -10,7 +10,7 @@ services:
       - jellyfin-cache:/cache
       - /srv/media:/media:ro
     extra_hosts:
-      - "auth.pixelpeak.test:10.20.27.101"   # nodig in week 9 voor OIDC
+      - "auth.pixelpeak.test:10.20.27.101"
     mem_limit: 1536m
     cpus: 1.0
     networks: [apps]
@@ -24,16 +24,66 @@ services:
     volumes:
       - ./join-page/html:/usr/share/nginx/html:ro
     read_only: true
-    tmpfs:
-      - /var/cache/nginx
-      - /var/run
-      - /tmp
+    tmpfs: [/var/cache/nginx, /var/run, /tmp]
     mem_limit: 64m
     networks: [apps]
 
+  postgresql:
+    image: postgres:16-alpine
+    container_name: authentik-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: authentik
+      POSTGRES_DB: authentik
+      POSTGRES_PASSWORD: ${PG_PASS:?PG_PASS ontbreekt in .env}
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    networks: [authentik-db]          # GEEN ports: database niet op de host
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d authentik -U authentik"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    mem_limit: 512m
+
+  server:
+    image: ghcr.io/goauthentik/server:2026.8.5
+    container_name: authentik-server
+    command: server
+    restart: unless-stopped
+    environment: &authentik-env
+      AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY:?AUTHENTIK_SECRET_KEY ontbreekt}
+      AUTHENTIK_POSTGRESQL__HOST: postgresql
+      AUTHENTIK_POSTGRESQL__USER: authentik
+      AUTHENTIK_POSTGRESQL__NAME: authentik
+      AUTHENTIK_POSTGRESQL__PASSWORD: ${PG_PASS}
+    ports:
+      - "10.20.27.102:9000:9000"
+    networks: [authentik, authentik-db]
+    depends_on:
+      postgresql:
+        condition: service_healthy
+    mem_limit: 1g
+
+  worker:
+    image: ghcr.io/goauthentik/server:2026.8.5
+    container_name: authentik-worker
+    command: worker
+    restart: unless-stopped
+    environment: *authentik-env
+    networks: [authentik, authentik-db]
+    depends_on:
+      postgresql:
+        condition: service_healthy
+    mem_limit: 768m
+
 networks:
   apps:
+  authentik:
+  authentik-db:
+    internal: true                    # geen internet, alleen server/worker ↔ database
 
 volumes:
   jellyfin-config:
   jellyfin-cache:
+  pg-data:
