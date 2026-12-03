@@ -108,13 +108,14 @@ Een HTTP-antwoord van Traefik (502 of 504, want de join-pagina draaide nog niet)
 
 ## Week 9 – Centrale identiteit
 
-#### JJJJ-MM-DD – naam – onderwerp
-- **Gedaan:**
+#### 2026-12-03 – Finn – Authentik installeren (week 9, stap 1–6)
+- **Gedaan:** Authentik 2026.8.5 met PostgreSQL 16 op media01 via Compose (zonder Redis, zonder docker.sock in de worker, database op intern netwerk). Traefik-route `auth.pixelpeak.test`. Initiële setup, embedded outpost, vijf groepen en testgebruikers aangemaakt. ADR-0005 geschreven.
 - **Misliep / geleerd:**
-- **Volgende keer:**
-- **Links:** commit … · issue #… · test …
-
-**Laag klaar?** ☐ … ☐ …
+  1. `/if/flow/initial-setup/` gaf "Request has been denied": in 2026.8 start de setup via de hoofd-URL.
+  2. `docker stats` toonde de server op 77 % van zijn limiet (786 MiB / 1 GiB) in rust → limiet verhoogd naar 1536m om OOM-herstarts te vermijden.
+  3. Bij die wijziging een typfout (`1436m`); opgemerkt doordat `docker stats` 1.402GiB toonde in plaats van 1.5GiB, en met `grep mem_limit` bevestigd.
+- **Volgende keer:** enrollmentflow + uitnodigingen (A, stap 7–8), daarna Jellyfin-OIDC (stap 10–13).
+- **Links:** commits `<hash>` · ADR-0005 · tests PRX-01, PRX-03, PVE-01
 
 ## Week 10 – Identity-aware toegang
 
