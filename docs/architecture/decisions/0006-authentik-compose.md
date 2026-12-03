@@ -25,7 +25,7 @@ We nemen de officiële compose als basis, met drie bewuste afwijkingen:
 | --- | --- | --- | --- |
 | 1 | worker mount `/var/run/docker.sock` en draait als `root` | geen docker.sock, worker draait als standaardgebruiker | de socket is alleen nodig om outposts als aparte containers te laten beheren; wij gebruiken de **embedded outpost** in de server. Wie de socket heeft, heeft root op media01. |
 | 2 | PostgreSQL op het standaardnetwerk van de stack | PostgreSQL alleen op `authentik-db` (`internal: true`), geen `ports:` | alleen server en worker bereiken de database; Jellyfin, join en adminapp niet; geen DB-poort op de host; geen internettoegang vanuit dat netwerk |
-| 3 | geen resourcelimieten | `mem_limit`: PostgreSQL 512 MB, server 1 GB, worker 768 MB | media01 blijft binnen het RAM-budget van 5,5 GB naast Jellyfin (1,5 GB) |
+| 3 | geen resourcelimieten | `mem_limit`: PostgreSQL 512 MB, server 1,5 GB, worker 768 MB | media01 blijft binnen het RAM-budget van 5,5 GB naast Jellyfin (1,5 GB) |
 
 Verder:
 - Versies gepind: `ghcr.io/goauthentik/server:2026.8.5`, `postgres:16-alpine`.
@@ -54,6 +54,7 @@ Verder:
 - − Bij een upgrade vergelijken we de nieuwe officiële compose handmatig met de onze.
 - − Te krappe geheugenlimieten kunnen Authentik laten herstarten (OOM); opvolgen met
   `docker stats` en de limieten zo nodig bijstellen.
+- - Wijziging 2026-12-03: server-limiet van 1 GB naar 1,5 GB. Meting in rust gaf 786 MiB / 1 GiB (77 %); onder     belasting (OIDC, forward auth) dreigde een OOM-herstart. Totaal op media01 blijft ±4,4 GB        van 5,5 GB.
 
 ## Verificatie
 ```bash
