@@ -21,6 +21,11 @@ http:
       rule: "PathPrefix(`/api`) || PathPrefix(`/dashboard`)"
       entryPoints: [internal]
       service: api@internal
+    authentik:
+      rule: "Host(`auth.pixelpeak.test`)"
+      entryPoints: [lab, tailnet]
+      middlewares: [secure-headers]
+      service: authentik
 
   services:
     jellyfin:
@@ -32,3 +37,6 @@ http:
     map:
       loadBalancer:
         servers: [{url: "http://10.20.27.103:8081"}]
+    authentik:
+      loadBalancer:
+        servers: [{url: "http://10.20.27.102:9000"}]
