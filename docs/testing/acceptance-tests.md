@@ -29,9 +29,9 @@
 | JEL-02 | playtester zonder mediagroep krijgt geen Jellyfin-toegang | BLOCKED (week 9) | – |
 | IAM-01 | adminapp vereist IT-groep en TOTP | BLOCKED (week 10) | – |
 | IAM-02 | aangeleverde identity-header omzeilt forward auth niet | BLOCKED (week 10) | – |
-| IAM-03 | geldige uitnodiging maakt account in `pp-pending-players` | BLOCKED (week 9) | – |
-| IAM-04 | ongeldige, verlopen of hergebruikte uitnodiging geweigerd | BLOCKED (week 9) | – |
-| IAM-05 | pending account krijgt geen rechten | BLOCKED (week 9) | – |
+| IAM-03 | geldige uitnodiging maakt account in `pp-pending-players` | PASS (bevinding: type Internal) | 2026-12-03 |
+| IAM-04 | ongeldige, verlopen of hergebruikte uitnodiging geweigerd | PASS | 2026-12-03 |
+| IAM-05 | pending account krijgt geen rechten | DEELS (Authentik en Minecraft ok; Jellyfin, kaart en admin na week 9–10) | 2026-12-03 |
 | IAM-06 | goedkeuring en offboarding wijzigen alleen bedoelde rechten | BLOCKED (week 9) | – |
 | MAP-01 | `pp-map-viewers` ziet de kaart via Traefik | BLOCKED (week 10) | – |
 | MAP-02 | aangemelde gebruiker zonder `pp-map-viewers` geweigerd | BLOCKED (week 10) | – |
@@ -459,3 +459,93 @@ Opmerking: `mc-send-to-console` moet met `--user 1000` draaien; een commando dat
 | 3 | 2026-11-19 | `edge01` | `join`-backend hersteld naar `:8082` (`git pull --rebase`) en `curl -sI -H "Host: join.pixelpeak.test" http://10.20.27.101/` | `200 OK` | `HTTP/1.1 200 OK` (`Etag: "6afefe02-eab"`, `nginx/1.30.6`) | PASS |
 
 Bewijs: `../evidence/prx-504-gateway-timeout.png`
+
+## IAM-03 – Geldige, tijdsgebonden uitnodiging maakt een account in pp-pending-players
+
+- **Datum / uitvoerder:** 2026-12-03 / Finn
+- **Precondities:** flow `pp-enrollment` (gemaakt door Delmar op 2026-12-03, tussen 13:00 en 13:30) met invitation stage ("continue flow without invitation" uit), prompt stage, user write stage → groep `pp-pending-players`, user login stage
+- **Identiteiten:** `finn` (IT-admin, maakt de uitnodiging), `kandidaat1` (nieuwe kandidaat, privévenster)
+
+| # | Tijd | Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- | --- |
+| 1 | – | uitnodiging `test-iam03` aanmaken: single use, verloopt na 1 u, flow `pp-enrollment` | uitnodiging bestaat | aangemaakt | PASS |
+| 2 | 13:34:22 | link openen in privévenster | registratieformulier "PixelPeak Studios – registratie" | event **Invitation used** (Anonymous user, 100.75.153.112) | PASS |
+| 3 | 13:35:14 | registreren als `kandidaat1` (`kandidaat1@pixelpeak.test`) | account aangemaakt | events Model created, Model updated, User was written to | PASS |
+| 4 | 13:35:16 | automatische login | ingelogd, geen applicaties | Application Dashboard: "No Applications available" | PASS |
+| 5 | 13:42 (controle) | admin interface → Directory → Users → `kandidaat1` → Groups | alleen `pp-pending-players`, geen superuser | alleen `pp-pending-players`, Superuser privileges: No | PASS |
+
+**Bewijs (geredigeerd):**
+- `../evidence/iam-03-dashboard-kandidaat1.png`
+- `../evidence/iam-03-groups-kandidaat1.png`
+- `../evidence/iam-03-user-events.png`
+- `../evidence/iam-03-invitation-used.png` (`invitation_uuid` zwartgemaakt: dat is het token)
+
+Uittreksel van het event (Events → Logs):
+```
+Invitation used · Anonymous user · 2026-12-03 13:34:22 · 100.75.153.112
+"http_request": {
+    "args": { "itoken": "********************" },
+    "path": "/api/v3/flows/executor/pp-enrollment/",
+    "method": "GET"
+},
+"invitation_uuid": "<geredigeerd>"
+```
+
+**Interpretatie:**
+- Een kandidaat kan alleen registreren met een persoonlijke uitnodiging; het nieuwe account komt automatisch en uitsluitend in `pp-pending-players`.
+- Authentik maskeert het token zelf in de auditlog (`itoken: ****`). De `invitation_uuid` is wel zichtbaar en is bij Authentik gelijk aan het token, dus die is in de screenshot zwartgemaakt.
+- Het client-IP in de log is het Tailscale-IP van de laptop (100.75.153.112), niet dat van edge01: Authentik krijgt het echte client-IP van Traefik via `X-Forwarded-For`.
+
+**Bevinding:** `kandidaat1` werd aangemaakt als type **Internal**. Voor externe playtesters is **External** de bedoeling (least privilege voor buitenstaanders). Dit hoort bij de opdracht (account in pending, geen servicerechten), dus geen FAIL. Actie: user write stage van `pp-enrollment` → User type **External**; `kandidaat1` aanpassen of hertesten met `kandidaat2`. Status: `<open / opgelost op datum>`.
+
+---
+
+## IAM-04 – Ongeldige, verlopen of hergebruikte uitnodiging wordt geweigerd
+
+- **Datum / uitvoerder:** 2026-12-03 / Finn
+- **Identiteit:** geen (anoniem, telkens nieuw privévenster)
+
+| # | Variant | Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- | --- |
+| a | hergebruik | link van IAM-03 (al gebruikt) opnieuw openen | geweigerd | "Request has been denied. Invalid invite/invite not found" | PASS |
+| b | verlopen | uitnodiging `test-iam04b` (aangemaakt ±13:40, geldig 2 minuten → verlopen ±13:42), geopend om ±13:49, dus ±7 min na de vervaltijd | geweigerd | "Request has been denied. Invalid invite/invite not found" | PASS |
+| c | zonder token | `http://auth.pixelpeak.test/if/flow/pp-enrollment/` | geweigerd | "Request has been denied. Invalid invite/invite not found" | PASS |
+| d | gewijzigd token | geldige link van `test-iam04d`, één teken van het token aangepast | geweigerd | "Request has been denied. Invalid invite/invite not found" | PASS |
+
+**Bewijs (adresbalk met token zwartgemaakt):**
+- `../evidence/iam-04a-reuse.png`
+- `../evidence/iam-04b-expired.png`
+- `../evidence/iam-04c-no-token.png`
+- `../evidence/iam-04d-modified-token.png`
+
+**Interpretatie:**
+- Single use werkt: na gebruik wordt de uitnodiging verwijderd, hergebruik is onmogelijk (a).
+- Een verlopen uitnodiging is niet meer bruikbaar (b).
+- Zonder uitnodiging kan niemand registreren: "continue flow without invitation" staat uit (c).
+- Een geraden of aangepast token wordt geweigerd (d).
+- Authentik geeft in alle gevallen dezelfde melding. Een aanvaller leert er dus niet uit of een token ooit bestond of alleen verlopen is.
+
+**Opruimen:** alle testuitnodigingen (`test-iam04b`, `test-iam04d`) zijn na de test verwijderd (Directory → Invitations).
+
+---
+
+## IAM-05 – Pending account krijgt geen Jellyfin-, kaart-, Minecraft- of beheerrechten
+
+- **Datum / uitvoerder:** 2026-12-03 / Finn
+- **Identiteit:** `kandidaat1` (alleen `pp-pending-players`)
+
+| # | Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- |
+| 1 | inloggen op `auth.pixelpeak.test` | geen applicaties, geen knop "Admin interface" | "No Applications available"; geen admin-knop rechtsboven | PASS (herhalen zodra er applicaties bestaan) |
+| 2 | ingelogd `http://auth.pixelpeak.test/if/admin/` openen | geen toegang tot beheer | doorgestuurd naar `/if/user/#/library` | PASS |
+| 3 | Minecraft via Tailscale | geen netwerktoegang | `kandidaat1` heeft geen tailnet-account en zit niet in `group:mc-players`; zie VPN-03 voor de ACL-weigering | PASS (argument) |
+| 4 | Jellyfin via SSO | Authentik weigert | – | BLOCKED (na Jellyfin-OIDC, week 9 stap 10–13) |
+| 5 | `map.pixelpeak.test`, `admin.pixelpeak.test` | geweigerd | – | BLOCKED (week 10) |
+
+**Bewijs:**
+- `../evidence/iam-05-dashboard.png`
+- `../evidence/iam-05-admin-redirect.png`
+
+**Opmerking rij 1:** op het moment van de test bestonden er nog geen applicaties in Authentik. "No Applications available" bewijst dus nog niet dat `kandidaat1` geweigerd wordt voor een bestaande app. Herhalen na het aanmaken van de Jellyfin-applicatie.
+
+**Opmerking rij 2:** een eerste poging gaf "Not Found" door een foutieve URL (`/next=/if/admin/` als pad). Die poging telt niet; de hertest met de correcte URL staat hierboven.
