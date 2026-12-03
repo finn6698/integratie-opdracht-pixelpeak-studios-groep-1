@@ -22,7 +22,7 @@
 | DNS-01 | Jellyfin, kaart en Minecraft via Split DNS | PASS | 2026-11-17 |
 | PRX-01 | Traefik routeert Jellyfin, Authentik, admin, uitnodiging en kaart | DEELS (join + Jellyfin ok; auth, admin, map open) | 2026-11-19 |
 | PRX-02 | Jellyfin-poort 8096 niet rechtstreeks bereikbaar | PASS | 2026-11-19 |
-| PRX-03 | database-, uitnodigings-, kaartbackend en dashboard niet breed bereikbaar | DEELS (8082 ok; DB, kaart, dashboard open) | 2026-11-19 |
+| PRX-03 | database-, uitnodigings-, kaartbackend en dashboard niet breed bereikbaar | DEELS (8082, 5432, 9000 ok; kaart 8081 lab en dashboard open) | 2026-12-03 |
 | WEB-01 | uitnodigingspagina zonder login, lokaal en via Tailscale | PASS | 2026-11-19 |
 | WEB-02 | uitnodigingspagina op media01, alleen edge01 bereikt de backend | PASS | 2026-11-19 |
 | JEL-01 | toegelaten gebruiker meldt aan via OIDC en speelt testbestand af | PASS | 2026-11-19 |
@@ -48,8 +48,8 @@
 | --- | --- | --- | --- | --- |
 | 1 | 2026-11-12 11:20 | 3 VM's aan, nog geen diensten | RAM 8,37 / 14,5 GiB (58 %), CPU ±4 %, root-FS 4,7 G / 64 G, local-zfs 7,2 / 66,3 GiB | PASS |
 | 2 | 2026-11-19 | Minecraft-container op game01 actief | `mc`: CPU ±12 %, RAM ±1,42 GiB van limiet 2,5 GiB | PASS |
-| 3 | open | alle diensten actief, tijdens Minecraft-sessie + Jellyfin-playback | – | BLOCKED |
-
+| 3 | 2026-12-03 | media01: Authentik + PostgreSQL + Jellyfin + join actief, in rust (Minecraft-sessie liep op game01) | server 786 MiB / 1 GiB (77 %), worker 306 MiB / 768 MiB (40 %), db 81 MiB / 512 MiB (16 %), jellyfin 280 MiB / 1,5 GiB (18 %), join 9 MiB / 64 MiB (14 %) | PASS, maar server-limiet te krap → verhoogd naar 1536m |
+| 4 | 2026-12-03 | na verhoging limiet server | server `... / 1.5GiB` (in te vullen na 5 min draaien) | in te vullen |
 **Ruwe uitvoer meting 1**
 ```
 Thu Nov 12 11:20:57 AM CET 2026
@@ -65,6 +65,13 @@ Bewijs meting 2: `../evidence/game01-docker-stats.png`
 
 **Interpretatie:** nulmeting met ruim voldoende RAM en schijf vrij. Meting 3 na week 9–10 vergelijkt met deze nulmeting.
 
+**ruwe uitvoer meting 3:*
+CONTAINER ID   NAME               CPU %     MEM USAGE / LIMIT   MEM %
+4c455792f52e   authentik-server   2.62%     786.1MiB / 1GiB     76.77%
+8f2221945265   authentik-worker   0.46%     305.5MiB / 768MiB   39.78%
+f2bb2fb3a161   authentik-db       0.00%     80.83MiB / 512MiB   15.79%
+73d7c80eb430   join               0.00%     8.723MiB / 64MiB    13.63%
+4c15bfa40e4c   jellyfin           0.32%     279.6MiB / 1.5GiB   18.20%
 ---
 
 ## SEC-01 – Guest bereikt geen interne of managementzone
@@ -273,9 +280,19 @@ $ dig map.pixelpeak.test +short
 | --- | --- | --- | --- |
 | join.pixelpeak.test | 200 | 200 | PASS |
 | jellyfin.pixelpeak.test | setup-wizard bereikbaar | `302 Found` → `web/` (Kestrel), als `media-test` | PASS |
-| auth.pixelpeak.test | – | – | BLOCKED (week 9) |
+| auth.pixelpeak.test | `302` → `/flows/-/default/authentication/?next=/` (`X-Powered-By: authentik`, Traefik-headers) | – | PASS (lab) |
 | admin.pixelpeak.test | – | – | BLOCKED (week 10) |
 | map.pixelpeak.test | – | – | BLOCKED (kaart week 8, forward auth week 10) |
+
+**auth.pixelpeak.test (2026-12-03, laptop):**
+$ curl -sI http://auth.pixelpeak.test/
+HTTP/1.1 302 Found
+Location: /flows/-/default/authentication/?next=/
+Referrer-Policy: same-origin
+Server: uvicorn
+X-Content-Type-Options: nosniff
+X-Frame-Options: SAMEORIGIN
+X-Powered-By: authentik
 
 Zie WEB-01 voor de volledige uitvoer van de join-route.
 
@@ -298,10 +315,28 @@ Zie WEB-01 voor de volledige uitvoer van de join-route.
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | 2026-11-19 | join-backend 8082 | `nc -vz -w3 10.20.27.102 8082` vanaf laptop | time-out | `Ncat: TIMEOUT.` | PASS |
 | 1b | 2026-11-19 | media01-backends 9000 en 8083 | `nc -vz -w3 10.20.27.102 9000` en `nc -vz -w3 10.20.27.102 8083` vanaf laptop | time-out | beide `Ncat: TIMEOUT.` | PASS |
-| 2 | – | PostgreSQL 5432 | `nc -vz -w3 10.20.27.102 5432` | geen listener | – | BLOCKED (week 9) |
+| 2 | 2026-12-03 | PostgreSQL 5432 | `sudo ss -tlnp \| grep 5432` op media01; `docker network inspect media01_authentik-db` | geen listener; netwerk intern | geen uitvoer; `"Internal": true`; Jellyfin alleen op `media01_apps` | PASS |
+| 2b | 2026-12-03 | Authentik 9000 | `nc -vz -w3 10.20.27.102 9000` vanaf laptop | time-out | `Ncat: TIMEOUT.` | PASS |
+| 2c | 2026-12-03 | Authentik-worker zonder docker.sock | `sudo docker inspect authentik-worker --format '{{json .Mounts}}'` op media01 | geen docker.sock | `[]` | PASS |
 | 3 | 2026-11-19 | kaartbackend 8081 (lab) | `nc -vz -w3 10.20.27.103 8081` vanaf laptop | time-out | `Ncat: TIMEOUT.` | PASS |
 | 4 | 2026-11-19 | Traefik-dashboard | `curl -sI --max-time 3 http://10.20.27.101:8080/` en `nc -vz -w3 10.20.27.101 8080` vanaf laptop | geen verbinding / time-out | `Ncat: TIMEOUT.` | PASS |
 ---
+# media01
+$ sudo ss -tlnp | grep 5432
+(geen uitvoer)
+
+$ sudo docker network inspect media01_authentik-db | grep -i internal
+        "Internal": true,
+
+$ sudo docker inspect jellyfin --format '{{json .NetworkSettings.Networks}}'
+{"media01_apps":{ ... "IPAddress":"172.18.0.3" ... }}
+
+$ sudo docker inspect authentik-worker --format '{{json .Mounts}}'
+[]
+
+# laptop
+$ nc -vz -w3 10.20.27.102 9000
+Ncat: TIMEOUT.
 
 ## WEB-01 – Uitnodigingspagina zonder login, lokaal en via Tailscale
 
