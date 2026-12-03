@@ -117,6 +117,16 @@ Een HTTP-antwoord van Traefik (502 of 504, want de join-pagina draaide nog niet)
 - **Volgende keer:** enrollmentflow + uitnodigingen (A, stap 7–8), daarna Jellyfin-OIDC (stap 10–13).
 - **Links:** commits `<hash>` · ADR-0005 · tests PRX-01, PRX-03, PVE-01
 
+#### 2026-12-03 – Finn – Enrollmenttests (IAM-03, IAM-04, IAM-05)
+- **Gedaan:** registratie met single-use uitnodiging (`kandidaat1` → `pp-pending-players`), vier weigeringsvarianten (hergebruik, verlopen, geen token, gewijzigd token), pending account zonder beheertoegang. Testuitnodigingen achteraf verwijderd.
+- **Misliep / geleerd:**
+  1. De `invitation_uuid` in de Authentik-log is het uitnodigingstoken zelf; screenshots daarom redigeren, ook de adresbalk (`?itoken=`).
+  2. Een gewijzigd token in een screenshot verraadt het geldige token bijna: de geldige uitnodiging meteen verwijderen.
+  3. Nieuwe gebruikers via enrollment worden standaard **Internal**; voor playtesters moet de user write stage op **External**.
+  4. "No Applications available" bewijst pas iets als er applicaties bestaan → IAM-05 rij 1 herhalen na Jellyfin-OIDC.
+- **Volgende keer:** user write stage op External zetten (afspreken met Delmar, die de flow `pp-enrollment` bouwde op 2026-12-03 tussen 13:00 en 13:30); Jellyfin-OIDC (stap 10–13).
+- **Links:** tests IAM-03, IAM-04, IAM-05
+
 ## Week 10 – Identity-aware toegang
 
 #### JJJJ-MM-DD – naam – onderwerp
