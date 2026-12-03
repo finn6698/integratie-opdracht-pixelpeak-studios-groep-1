@@ -1,6 +1,6 @@
 # ADR-0007 – Jellyfin SSO-plugin: K0lin-fork 5.0.0.0
 
-**Status:** Voorgesteld (wacht op goedkeuring docent, §6.8)
+**Status:** Goedgekeurd
 **Datum:** 2026-12-03
 **Auteur:** Finn
 
