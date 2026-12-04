@@ -18,15 +18,19 @@
 | VPN-01 | media-user bereikt Jellyfin extern via Traefik over Tailscale, nog altijd via Authentik | DEELS (Jellyfin via Traefik ok; Authentik week 9) | 2026-11-19 |
 | VPN-02 | playtester bereikt game01 op TCP/25565 via Tailscale | PASS | 2026-11-19 |
 | VPN-03 | media-only gebruiker bereikt Minecraft niet | PASS | 2026-11-19 |
-| VPN-04 | playtester bereikt proxy, Authentik weigert Jellyfin; SSH weigert zonder account en sleutel | DEELS (Authentik-deel week 9) | 2026-11-19 |
+| VPN-04 | playtester bereikt proxy, Authentik weigert Jellyfin; SSH weigert zonder account en sleutel | PASS | 2026-12-04 |
 | DNS-01 | Jellyfin, kaart en Minecraft via Split DNS | PASS | 2026-11-17 |
 | PRX-01 | Traefik routeert Jellyfin, Authentik, admin, uitnodiging en kaart | DEELS (join + Jellyfin ok; auth, admin, map open) | 2026-11-19 |
 | PRX-02 | Jellyfin-poort 8096 niet rechtstreeks bereikbaar | PASS | 2026-11-19 |
 | PRX-03 | database-, uitnodigings-, kaartbackend en dashboard niet breed bereikbaar | DEELS (8082, 5432, 9000 ok; kaart 8081 lab en dashboard open) | 2026-12-03 |
 | WEB-01 | uitnodigingspagina zonder login, lokaal en via Tailscale | PASS | 2026-11-19 |
 | WEB-02 | uitnodigingspagina op media01, alleen edge01 bereikt de backend | PASS | 2026-11-19 |
-| JEL-01 | toegelaten gebruiker meldt aan via OIDC en speelt testbestand af | PASS | 2026-11-19 |
-| JEL-02 | playtester zonder mediagroep krijgt geen Jellyfin-toegang | BLOCKED (week 9) | – |
+| JEL-01 | toegelaten gebruiker meldt aan via OIDC en speelt testbestand af | PASS | 2026-12-04 |
+| JEL-02 | playtester zonder mediagroep krijgt geen Jellyfin-toegang | PASS | 2026-12-04 |
+| JEL-03 | extra: Jellyfin-logout beëindigt de Authentik-sessie niet (bekend gedrag) | PASS (gedrag vastgelegd) | 2026-12-04 |
+| JEL-04 | extra: deactivatie blokkeert nieuwe login; bestaande Jellyfin-sessie blijft | DEELS (devices intrekken open) | 2026-12-04 |
+| JEL-05 | extra: IdP-uitval: nieuwe login faalt, bestaande sessie werkt | DEELS (break-glass en SSO-herstel open) | 2026-12-04 |
+| JEL-06 | extra: audit-events in Authentik | PASS | 2026-12-04 |
 | IAM-01 | adminapp vereist IT-groep en TOTP | BLOCKED (week 10) | – |
 | IAM-02 | aangeleverde identity-header omzeilt forward auth niet | BLOCKED (week 10) | – |
 | IAM-03 | geldige uitnodiging maakt account in `pp-pending-players` | PASS (bevinding: type Internal) | 2026-12-03 |
@@ -50,6 +54,7 @@
 | 2 | 2026-11-19 | Minecraft-container op game01 actief | `mc`: CPU ±12 %, RAM ±1,42 GiB van limiet 2,5 GiB | PASS |
 | 3 | 2026-12-03 | media01: Authentik + PostgreSQL + Jellyfin + join actief, in rust (Minecraft-sessie liep op game01) | server 786 MiB / 1 GiB (77 %), worker 306 MiB / 768 MiB (40 %), db 81 MiB / 512 MiB (16 %), jellyfin 280 MiB / 1,5 GiB (18 %), join 9 MiB / 64 MiB (14 %) | PASS, maar server-limiet te krap → verhoogd naar 1536m |
 | 4 | 2026-12-03 | na verhoging limiet server | server `... / 1.5GiB` (in te vullen na 5 min draaien) | in te vullen |
+
 **Ruwe uitvoer meting 1**
 ```
 Thu Nov 12 11:20:57 AM CET 2026
@@ -65,13 +70,16 @@ Bewijs meting 2: `../evidence/game01-docker-stats.png`
 
 **Interpretatie:** nulmeting met ruim voldoende RAM en schijf vrij. Meting 3 na week 9–10 vergelijkt met deze nulmeting.
 
-**ruwe uitvoer meting 3:*
+**Ruwe uitvoer meting 3:**
+```
 CONTAINER ID   NAME               CPU %     MEM USAGE / LIMIT   MEM %
 4c455792f52e   authentik-server   2.62%     786.1MiB / 1GiB     76.77%
 8f2221945265   authentik-worker   0.46%     305.5MiB / 768MiB   39.78%
 f2bb2fb3a161   authentik-db       0.00%     80.83MiB / 512MiB   15.79%
 73d7c80eb430   join               0.00%     8.723MiB / 64MiB    13.63%
 4c15bfa40e4c   jellyfin           0.32%     279.6MiB / 1.5GiB   18.20%
+```
+
 ---
 
 ## SEC-01 – Guest bereikt geen interne of managementzone
@@ -193,8 +201,9 @@ Bewijs: `../evidence/vpn-03-nc-game25565.png`
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | 2026-11-17 | Tailscale-ACL → edge01 | `player-test` | `nc -vz -w3 100.66.30.11 80` | pad open | `Connection refused` (vóór Traefik) | PASS |
 | 1b | 2026-11-19 | Tailscale-ACL → Traefik | `player-test` | `nc -vz -w3 100.66.30.11 80` en `curl -sI http://join.pixelpeak.test/` | verbonden, 200 | `Connected to 100.66.30.11:80`, `200 OK` (ETag `6afefe02-eab`) | PASS |
-| 2 | – | Authentik → Jellyfin | `player-test` | `jellyfin.pixelpeak.test` openen | "Permission denied" | – | BLOCKED (week 9) |
+| 2 | 2026-12-04 | Authentik → Jellyfin | `t-player` (Authentik-account van de playtester) | `jellyfin.pixelpeak.test` openen via SSO | "Permission denied" | "Permission denied – Request has been denied." | PASS |
 | 3 | 2026-11-19 | Tailscale-ACL → SSH | `player-test` | `nc -vz -w3` naar 22 op game01 en media01 | time-out | beide `Ncat: TIMEOUT.` | PASS |
+| 3b | 2026-12-04 | Tailscale-ACL → SSH (hertest met identiteit in beeld) | `player-test` | `tailscale switch --list`, `nc -vz -w3 100.66.30.11 80` (controle), `nc -vz -w3` naar 22 op game01 en media01 | controle verbonden; beide SSH-poorten time-out | `Connected` (80); beide `Ncat: TIMEOUT.` | PASS |
 | 4 | 2026-11-19 | Tailscale-ACL → backends | `player-test` | `nc -vz -w3 100.103.158.2 8096`, `nc -vz -w3 100.111.224.124 8081` | time-out | beide `Ncat: TIMEOUT.` | PASS |
 | 5 | 2026-11-17 | sshd → sleutel vereist | `admin-finn` | `ssh ppadmin@100.103.158.2` zonder `-i` | `Permission denied (publickey)` | idem | PASS |
 | 6 | 2026-11-17 | sshd → met sleutel (controle) | `admin-finn` | `ssh -i ~/.ssh/id_ed25519_pixelpeak ppadmin@100.103.158.2` | login lukt | `ppadmin@media01:~$` | PASS |
@@ -209,15 +218,26 @@ Ncat: Connection refused.
 $ nc -vz -w3 100.103.158.2 22
 Ncat: TIMEOUT.
 
+# rij 3b – player-test actief (2026-12-04)
+$ tailscale switch --list
+...  player-test*
+$ nc -vz -w3 100.66.30.11 80
+Ncat: Connected to 100.66.30.11:80.
+$ nc -vz -w3 100.111.224.124 22
+Ncat: TIMEOUT.
+$ nc -vz -w3 100.103.158.2 22
+Ncat: TIMEOUT.
+
 # rij 5 – admin-finn, zonder sleutel
 $ ssh ppadmin@100.103.158.2
 This host key is known by the following other names/addresses:
     ~/.ssh/known_hosts:19: 10.20.27.102
 ppadmin@100.103.158.2: Permission denied (publickey).
 ```
-Extra bewijs: `../evidence/vpn-04-playtester-ssh.png`, `../evidence/vpn-04-playtester-backends.png`
+Bewijs rij 2: `../evidence/jel-02-permission-denied.png` (`state` en `code_challenge` in de adresbalk zwartgemaakt)
+Extra bewijs: `../evidence/vpn-04-playtester-ssh.png` (versie 2026-12-04, met `tailscale switch --list` en `tailscale status`), `../evidence/vpn-04-playtester-backends.png`
 
-**Interpretatie:** tailnet-lidmaatschap geeft de playtester alleen het pad naar Traefik en Minecraft. SSH is een aparte laag (sleutel + `sshadmins`). Rij 2 moet nog tonen dat netwerktoegang tot de proxy geen applicatietoegang geeft.
+**Interpretatie:** tailnet-lidmaatschap geeft de playtester alleen het pad naar Traefik en Minecraft. SSH is een aparte laag (sleutel + `sshadmins`). Rij 2 toont dat netwerktoegang tot de proxy geen applicatietoegang geeft: Authentik weigert `t-player` voor Jellyfin. In `tailscale status` van `player-test` staat `media01` niet eens in de lijst.
 ```
 # rij 1b – player-test actief, Traefik draait
 $ nc -vz -w3 100.66.30.11 80
@@ -227,8 +247,6 @@ HTTP/1.1 200 OK
 Etag: "6afefe02-eab"
 Server: nginx/1.30.6
 ```
-
-**Open:** rij 2 in week 9.
 
 ---
 
@@ -285,6 +303,7 @@ $ dig map.pixelpeak.test +short
 | map.pixelpeak.test | – | – | BLOCKED (kaart week 8, forward auth week 10) |
 
 **auth.pixelpeak.test (2026-12-03, laptop):**
+```
 $ curl -sI http://auth.pixelpeak.test/
 HTTP/1.1 302 Found
 Location: /flows/-/default/authentication/?next=/
@@ -293,6 +312,7 @@ Server: uvicorn
 X-Content-Type-Options: nosniff
 X-Frame-Options: SAMEORIGIN
 X-Powered-By: authentik
+```
 
 Zie WEB-01 voor de volledige uitvoer van de join-route.
 
@@ -320,7 +340,8 @@ Zie WEB-01 voor de volledige uitvoer van de join-route.
 | 2c | 2026-12-03 | Authentik-worker zonder docker.sock | `sudo docker inspect authentik-worker --format '{{json .Mounts}}'` op media01 | geen docker.sock | `[]` | PASS |
 | 3 | 2026-11-19 | kaartbackend 8081 (lab) | `nc -vz -w3 10.20.27.103 8081` vanaf laptop | time-out | `Ncat: TIMEOUT.` | PASS |
 | 4 | 2026-11-19 | Traefik-dashboard | `curl -sI --max-time 3 http://10.20.27.101:8080/` en `nc -vz -w3 10.20.27.101 8080` vanaf laptop | geen verbinding / time-out | `Ncat: TIMEOUT.` | PASS |
----
+
+```
 # media01
 $ sudo ss -tlnp | grep 5432
 (geen uitvoer)
@@ -337,6 +358,9 @@ $ sudo docker inspect authentik-worker --format '{{json .Mounts}}'
 # laptop
 $ nc -vz -w3 10.20.27.102 9000
 Ncat: TIMEOUT.
+```
+
+---
 
 ## WEB-01 – Uitnodigingspagina zonder login, lokaal en via Tailscale
 
@@ -380,11 +404,105 @@ X-Frame-Options: SAMEORIGIN
 | --- | --- | --- | --- | --- | --- | --- |
 | 1a | 2026-11-19 | `pp-breakglass` (lokaal) | testbestand afspelen via `jellyfin.pixelpeak.test` | Direct playing | Transcoding: "bitrate exceeds the limit" | FAIL → opgelost |
 | 1b | 2026-11-19 | idem | na LAN networks 10.20.0.0/16 + 100.64.0.0/10 | Direct playing | Direct playing | PASS |
-| 2 | – | `t-media` via Authentik | login via OIDC + afspelen | lukt | – | BLOCKED (week 9) |
+| 2 | 2026-12-04 | `t-media` via Authentik | `jellyfin.pixelpeak.test` → "Log in met PixelPeak SSO" → inloggen → afspelen | Authorization Code flow, afspelen lukt | authorize-request met `response_type=code`, `code_challenge_method=S256`, `scope=openid profile` en `redirect_uri=http://jellyfin.pixelpeak.test/sso/OID/redirect/authentik`; redirect terug naar Jellyfin met `code` en `state` (200 OK); "The Brementown Musicians (1935)" speelt af | PASS |
 
 Bewijs: `../evidence/jel-01-transcoding.png`, `../evidence/jel-01-direct-play.png`
+Bewijs rij 2 (geredigeerd): `../evidence/jel-01-authorize-request.png`, `../evidence/jel-01-redirect-code.png`
 
 **Interpretatie:** via Traefik zag Jellyfin de client als externe gebruiker en paste de internet-bitratelimiet toe. Met Traefik als known proxy (10.20.27.101) leest Jellyfin het echte client-IP uit `X-Forwarded-For`; met lab en Tailscale als LAN-netwerken valt dat binnen het lokale netwerk en speelt het bestand direct.
+
+**Interpretatie rij 2:** Jellyfin gebruikt de Authorization Code flow met PKCE (S256). De redirect-URI is strikt en er verschijnt geen token in de browser, alleen een eenmalige `code`.
+**Opmerking rij 2:** de twee screenshots komen uit twee aparte logins (08:45 en 12:25), dus `state` en `code` verschillen. De gebruiker `t-media` blijkt uit de audit (zie JEL-06, *Application authorized*).
+
+---
+
+## JEL-02 – Playtester zonder mediagroep krijgt geen Jellyfin-toegang
+
+- **Datum / uitvoerder:** 2026-12-04 / Delmar
+- **Identiteit:** `t-player` (lid van `pp-playtesters`, niet van `pp-media-users`)
+
+| # | Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- |
+| 1 | SSO-login via Jellyfin als `t-player` | Authentik weigert | "Permission denied – Request has been denied." voor Test Player; geen Jellyfin-sessie | PASS |
+
+Bewijs: `../evidence/jel-02-permission-denied.png` (`state` en `code_challenge` in de adresbalk zwartgemaakt)
+
+**Interpretatie:** de groepsbinding van de Jellyfin-applicatie in Authentik weigert elke gebruiker buiten `pp-media-users`, ook als die correct is ingelogd.
+
+---
+
+## JEL-03 – SSO-logout (extra)
+
+- **Datum / uitvoerder:** 2026-12-04 / Delmar
+- **Identiteit:** `t-media`
+
+| # | Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- |
+| 1 | via SSO inloggen, uitloggen in Jellyfin, daarna `auth.pixelpeak.test` openen | Authentik-sessie blijft actief | Jellyfin toont de loginpagina; Authentik toont de Application Dashboard (app `jellyfin`) nog ingelogd | PASS (gedrag bevestigd) |
+
+Bewijs: `../evidence/sso-logout-authentik-session-active.png`
+
+**Interpretatie:** uitloggen in Jellyfin beëindigt de Authentik-sessie niet. Op een gedeeld toestel moet de gebruiker ook bij Authentik uitloggen. Een nieuwe klik op de SSO-knop zou zonder wachtwoord inloggen (niet apart getest).
+
+---
+
+## JEL-04 – Deactivatie (extra)
+
+- **Datum / uitvoerder:** 2026-12-04 / Delmar
+- **Identiteit:** `t-media`
+
+| # | Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- |
+| 1 | `t-media` ingelogd in Jellyfin, video speelt | sessie loopt | sessie loopt | PASS |
+| 2 | Authentik → Directory → Users → Test Media → *Active* uit | account inactief | account inactief | PASS |
+| 3 | nieuwe SSO-login met het juiste wachtwoord | geweigerd | `Invalid password` | PASS |
+| 4 | bestaande Jellyfin-sessie | blijft werken | video speelt door | PASS (verwacht gedrag) |
+| 5 | Jellyfin Dashboard → Devices: device van `t-media` intrekken | sessie weg | niet uitgevoerd | open |
+| 6 | `t-media` weer op *Active* | login lukt weer | *Active: Yes*, laatste login 12:25 | PASS |
+
+Bewijs: `../evidence/deactivation-t-media-inactive.png`, `../evidence/deactivation-login-rejected-session-persists.png`, `../evidence/deactivation-t-media-active-again.png`
+
+**Interpretatie:**
+- Authentik toont voor een gedeactiveerde gebruiker dezelfde melding als bij een fout wachtwoord. Dat is bewust zo, zodat niemand kan afleiden of een account bestaat of actief is.
+- Deactivatie stopt nieuwe logins, maar een bestaande Jellyfin-sessie heeft een eigen token en blijft werken. Offboarding vraagt dus ook het intrekken van de Jellyfin-devices (zie risicoregister en IAM-06).
+
+---
+
+## JEL-05 – IdP-uitval (extra)
+
+- **Datum / uitvoerder:** 2026-12-04 / Delmar
+- **Identiteit:** `t-media`; acties op media01
+
+| # | Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- |
+| 1 | `docker compose stop server worker`, dan `docker compose ps` | alleen db, jellyfin en join draaien | `authentik-server` en `authentik-worker` ontbreken | PASS |
+| 2 | nieuwe SSO-login | faalt | "Response returned an error code" | PASS |
+| 3 | bestaande Jellyfin-sessie | blijft werken | video speelt door | PASS |
+| 4 | break-glass `pp-breakglass` (lokaal in Jellyfin) | login lukt | – | open |
+| 5 | `docker compose start server worker` | beide gestart | `Started`; na 9–10 s `health: starting` | PASS |
+| 6 | SSO-login na herstel | lukt weer | – | open |
+
+Bewijs: `../evidence/idp-outage-compose-ps-stopped.png`, `../evidence/idp-outage-sso-fails-session-works.png`
+
+**Interpretatie:** bij uitval van Authentik faalt een nieuwe login (geen omweg via een andere route) terwijl bestaande Jellyfin-sessies doorlopen. Authentik is een single point of failure (risicoregister). `FAIL-01` (week 10) test hetzelfde voor adminapp en kaart.
+
+---
+
+## JEL-06 – Audit-events (extra)
+
+- **Datum / uitvoerder:** 2026-12-04 / Delmar
+- **Bron:** Authentik → Events → Logs
+
+| Verwacht event | Gevonden (Authentik) | Gebruiker | Tijd | IP | Status |
+| --- | --- | --- | --- | --- | --- |
+| `login` | Login | Test Media | 2026-12-04 11:49:11 | 100.79.234.59 | PASS |
+| `login_failed` | Failed login | Test Media | 2026-12-04 11:49:00 | 100.79.234.59 | PASS |
+| `authorize_application` | Application authorized | Test Media | 2026-12-04 11:48:13 | 100.79.234.59 | PASS |
+| `invitation_used` | Invitation used | Anonymous user | 2026-12-03 13:34:22 | 100.75.153.112 | PASS |
+
+Bewijs: `../evidence/audit-events.png`
+
+**Interpretatie:** het IP is het Tailscale-IP van de testlaptop. Bij *Invitation used* is de gebruiker anoniem, omdat het account dan nog niet bestaat. Op dezelfde seconde staat een *Model deleted* voor de uitnodiging: het bewijs dat die single use was (zie IAM-04).
 
 ---
 
@@ -395,7 +513,7 @@ Bewijs: `../evidence/jel-01-transcoding.png`, `../evidence/jel-01-direct-play.pn
 | 1 | 2026-11-19 | `player-test` (Tailscale) | `nc -vz -w3 100.111.224.124 8081` | time-out | `Ncat: TIMEOUT.` | PASS |
 | 2 | 2026-11-19 | laptop (lab) | `nc -vz -w3 10.20.27.103 8081` | time-out | `Ncat: TIMEOUT.` | PASS |
 | 2b | 2026-11-19 | `edge01` (lab) | `curl -sI http://10.20.27.103:8081/` | `200 OK` (`map`-container op `game01` met `index.html`) | `HTTP/1.1 200 OK` (`nginx/1.28.3`, `Content-Length: 1209`) | PASS |
-| 3 | – | laptop | spoofing-curl met `X-authentik-*` op `map.pixelpeak.test` | 302 naar Authentik | – | B
+| 3 | – | laptop | spoofing-curl met `X-authentik-*` op `map.pixelpeak.test` | 302 naar Authentik | – | BLOCKED (week 10) |
 
 ---
 
