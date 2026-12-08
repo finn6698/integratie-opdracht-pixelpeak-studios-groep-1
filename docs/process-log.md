@@ -188,6 +188,17 @@ Traefik antwoordde nu wel, maar met `504`: de route `join` wees naar `10.20.27.1
 - **Volgende keer:** A · stap 7–8 (Traefik-middlewares en -routers), daarna IAM-01, IAM-02, MAP-01..03.
 - **Links:** `docs/operations/installation-runbook.md` (forward auth) · configuratiecontroles in `acceptance-tests.md`
 
+
+#### 2026-12-08 – Finn + Delmar – tests IAM-01, IAM-02, MAP-01..03
+- **Gedaan:** adminapp en kaart getest via de echte routes (Delmar: IAM-01, IAM-02, MAP-02 `t-player`; Finn: MAP-01, MAP-02 `t-media`/`t-pending`, MAP-03).
+- **Misliep / geleerd:**
+  1. De kaart gaf `403 Forbidden` terwijl `index.html` op de host stond: de container zag een lege map (verouderde bind-mount). `--force-recreate map` loste het op. Les: bij een 403 eerst rechtstreeks vanaf edge01 testen (Traefik uitsluiten) en dan ín de container kijken.
+  2. Eerst leek forward auth te ontbreken (geen loginscherm), maar de browser had al een Authentik-sessie van een IT-admin. Een `curl` zonder cookies (302) gaf uitsluitsel. Les: identiteitstests altijd in een nieuw incognitovenster.
+  3. De kaart-placeholder was een kopie van de join-pagina → misleidend bewijs; vervangen door een duidelijke placeholder.
+  4. Het Authentik-event *Application authorized* bewijst wie de kaart opende; een screenshot van de pagina zelf toont dat niet.
+- **Open:** IAM-05 rij 5 (admin als `t-pending`); FAIL-01 (samen); renderer voor de echte kaart (goedkeuring docent); `mc` op game01 heeft geen compose-label (`working_dir` leeg) → nagaan of Minecraft via `docker compose` draait.
+- **Links:** IAM-01, IAM-02, MAP-01..03, SEC-02 · bewijs `docs/evidence/week10/`
+  
 **Laag klaar?** ☐ … ☐ …
 
 ## Week 11 – Finale integratie
