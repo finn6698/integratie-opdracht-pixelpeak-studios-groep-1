@@ -197,6 +197,11 @@ Traefik antwoordde nu wel, maar met `504`: de route `join` wees naar `10.20.27.1
   4. Het Authentik-event *Application authorized* bewijst wie de kaart opende; een screenshot van de pagina zelf toont dat niet.
 - **Open:** IAM-05 rij 5 (admin als `t-pending`); FAIL-01 (samen); renderer voor de echte kaart (goedkeuring docent); `mc` op game01 heeft geen compose-label (`working_dir` leeg) → nagaan of Minecraft via `docker compose` draait.
 - **Links:** IAM-01, IAM-02, MAP-01..03, SEC-02 · bewijs `docs/evidence/week10/`
+
+#### 2026-12-08 – Delmar + Finn – FAIL-01 en JEL-05 (uitval Authentik)
+- **Gedaan:** Authentik-server gestopt; admin en kaart via Traefik gaven `500` zonder inhoud, de join-pagina bleef `200`. Jellyfin-SSO faalde, break-glass `pp-breakglass` werkte; na herstart lukte SSO weer.
+- **Geleerd:** forward auth faalt veilig (fail closed): zonder outpost geen toegang, geen terugval naar open. Een screenshot van een Jellyfin-startpagina toont niet wie er ingelogd is; volgende keer de gebruiker (profielmenu) of het Authentik-event mee in beeld nemen.
+- **Links:** FAIL-01, JEL-05 · risicoregister R4
   
 **Laag klaar?** ☐ … ☐ …
 

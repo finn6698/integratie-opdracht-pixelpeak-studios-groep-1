@@ -29,7 +29,7 @@
 | JEL-02 | playtester zonder mediagroep krijgt geen Jellyfin-toegang | PASS | 2026-12-04 |
 | JEL-03 | extra: Jellyfin-logout beëindigt de Authentik-sessie niet (bekend gedrag) | PASS (gedrag vastgelegd) | 2026-12-04 |
 | JEL-04 | extra: deactivatie blokkeert nieuwe login; bestaande Jellyfin-sessie blijft | PASS (devices intrekken: zie IAM-06) | 2026-12-08 |
-| JEL-05 | extra: IdP-uitval: nieuwe login faalt, bestaande sessie werkt | DEELS (break-glass en SSO-herstel open) | 2026-12-04 |
+| JEL-05 | extra: IdP-uitval: nieuwe login faalt, bestaande sessie werkt | PASS | 2026-12-08 |
 | JEL-06 | extra: audit-events in Authentik | PASS | 2026-12-04 |
 | IAM-01 | adminapp vereist IT-groep en TOTP | PASS | 2026-12-08 |
 | IAM-02 | aangeleverde identity-header omzeilt forward auth niet | PASS | 2026-12-08 |
@@ -40,7 +40,7 @@
 | MAP-01 | `pp-map-viewers` ziet de kaart via Traefik | PASS (bevindingen A en B) | 2026-12-08 |
 | MAP-02 | aangemelde gebruiker zonder `pp-map-viewers` geweigerd | PASS | 2026-12-08 |
 | MAP-03 | kaartbackend niet rechtstreeks bereikbaar, vertrouwt geen identity-header | PASS | 2026-12-08 |
-| FAIL-01 | veilig gedrag bij IdP/outpost-uitval; join-pagina blijft werken | BLOCKED (week 10) | – |
+| FAIL-01 | veilig gedrag bij IdP/outpost-uitval; join-pagina blijft werken | PASS | 2026-12-08 |
 | MC-01 | toegelaten, gewhiteliste playtester kan joinen | PASS | 2026-12-08 |
 | MC-02 | niet-toegelaten externe gebruiker bereikt Minecraft niet; RCON dicht | PASS | 2026-12-08 |
 
@@ -486,11 +486,12 @@ De screenshots van rij 2 (account inactief) en rij 6 (weer actief) zijn niet bew
 | 1 | `docker compose stop server worker`, dan `docker compose ps` | alleen db, jellyfin en join draaien | `authentik-server` en `authentik-worker` ontbreken | PASS |
 | 2 | nieuwe SSO-login | faalt | "Response returned an error code" | PASS |
 | 3 | bestaande Jellyfin-sessie | blijft werken | video speelt door | PASS |
-| 4 | break-glass `pp-breakglass` (lokaal in Jellyfin) | login lukt | – | open |
+| 4 | break-glass `pp-breakglass` (lokaal in Jellyfin, gewoon loginformulier) | login lukt | 2026-12-08 17:22, Authentik gestopt: Jellyfin-home met bibliotheek `films` | PASS (2026-12-08) |
 | 5 | `docker compose start server worker` | beide gestart | `Started`; na 9–10 s `health: starting` | PASS |
-| 6 | SSO-login na herstel | lukt weer | – | open |
+| 6 | SSO-login na herstel | lukt weer | 2026-12-08 17:25: via "Log in met PixelPeak SSO" weer in Jellyfin-home | PASS (2026-12-08) |
 
 Bewijs: `../evidence/idp-outage-compose-ps.png`, `../evidence/idp-outage-sso-fails-session-works.png`
+Bewijs rij 4 en 6 (2026-12-08, uitgevoerd samen met FAIL-01): `../evidence/week10/jel-05-break-glass-works.png`, `../evidence/week10/jel-05-sso-restored.png`. Op de screenshots zelf is de gebruiker niet zichtbaar; rij 4 gebeurde via het lokale loginformulier terwijl Authentik uit stond (zie FAIL-01 rij 3), rij 6 via de SSO-knop na het herstarten.
 
 **Interpretatie:** bij uitval van Authentik faalt een nieuwe login (geen omweg via een andere route) terwijl bestaande Jellyfin-sessies doorlopen. Authentik is een single point of failure (risicoregister). `FAIL-01` (week 10) test hetzelfde voor adminapp en kaart.
 
@@ -575,6 +576,30 @@ Bewijs: `../evidence/week10/map-02-unauthorized-denied.png`, `../evidence/week10
 
 Bewijs rij 2b: `../evidence/map-03-game8081.png`
 Bewijs rij 3: `../evidence/week10/iam-02-spoof-map-302.png`
+
+---
+
+## FAIL-01 – Veilig gedrag bij uitval van Authentik (IdP en embedded outpost); join-pagina blijft werken
+
+- **Datum / uitvoerders:** 2026-12-08 / Delmar en Finn
+- **Situatie:** Authentik-server op media01 gestopt (de embedded outpost draait in dezelfde container, dus IdP én outpost zijn weg); volgens de tijdstippen gestopt vóór 17:17 en weer gestart vóór 17:25.
+
+| # | Tijd | Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 17:17:11 | `curl -si -H "Host: admin.pixelpeak.test" http://10.20.27.101/ \| head -5` | fout, geen inhoud van de adminapp | `HTTP/1.1 500 Internal Server Error`, `Content-Length: 0` | PASS |
+| 2 | 17:18:01 | idem met `Host: map.pixelpeak.test` | fout, geen kaart | `HTTP/1.1 500 Internal Server Error`, `Content-Length: 0` | PASS |
+| 3 | ±17:18 | `curl -sI http://join.pixelpeak.test/ \| head -3` | join-pagina blijft werken | `HTTP/1.1 200 OK`, `Content-Length: 3755` | PASS |
+| 4 | 17:22 | Jellyfin → "Log in met PixelPeak SSO" | nieuwe SSO-login faalt | `/sso/OID/start/authentik` → "Error processing request." | PASS |
+| 5 | 17:22 | break-glass `pp-breakglass` via het lokale loginformulier van Jellyfin | lukt | Jellyfin-home (zie JEL-05 rij 4) | PASS |
+| 6 | 17:25 | na herstart van Authentik: SSO-login | lukt weer | Jellyfin-home via SSO (zie JEL-05 rij 6) | PASS |
+
+Bewijs: `../evidence/week10/fail-01-fail-closed-curl.png` (rij 1–3, tijden in GMT: 16:17/16:18), `../evidence/week10/fail-01-jellyfin-sso-fails.png` (rij 4), `../evidence/week10/jel-05-break-glass-works.png` (rij 5), `../evidence/week10/jel-05-sso-restored.png` (rij 6)
+
+**Interpretatie:**
+- **Fail closed:** zonder bereikbare outpost kan Traefik de forward-auth-controle niet uitvoeren en geeft het een fout (`500`, lege body). De adminapp en de kaart tonen dan niets; er is geen terugval naar "open".
+- De publieke join-pagina hangt niet af van Authentik en blijft bereikbaar.
+- Nieuwe Jellyfin-logins via SSO falen; de lokale break-glassaccount werkt nog (JEL-05). Bestaande sessies lopen door (JEL-05 rij 3).
+- Authentik blijft een single point of failure (risicoregister R4): beschikbaarheid gaat verloren, vertrouwelijkheid niet.
 
 ---
 
@@ -788,8 +813,6 @@ In alle screenshots is de token-waarde in de adresbalk zwartgemaakt. Variant a i
 - `../evidence/iam-05-admin-redirect.png`
 - `../evidence/week10/map-02-t-pending-denied_1713.png` (rij 5, kaart)
 - `../evidence/week10/iam-05-t-pending-admin-denied_1747.png` (rij 5, admin)
-
-Opmerking: deze twee screenshots dateren van 2026-12-03 (rij 1 en 2), toen er nog geen applicaties bestonden.
 
 Opmerking: deze twee screenshots dateren van 2026-12-03 (rij 1 en 2), toen er nog geen applicaties bestonden.
 
