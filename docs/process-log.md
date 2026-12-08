@@ -178,7 +178,7 @@ Traefik antwoordde nu wel, maar met `504`: de route `join` wees naar `10.20.27.1
 - **Volgende keer:** stap 3–6 (proxy providers, bindings, outpost, TOTP).
 - **Links:** PRX-03, IAM-02 · `docs/operations/installation-runbook.md` (adminapp)
 
-- #### 2026-12-08 – Finn – stap 3–6: proxy providers, bindings, outpost en TOTP
+#### 2026-12-08 – Finn – stap 3–6: proxy providers, bindings, outpost en TOTP
 - **Gedaan:** proxy providers `pp-admin` en `pp-map` (forward auth, single application), bindings (`pp-admin` → `pp-it-admins`; `pp-map` → `pp-map-viewers` + `pp-it-admins`), beide aan de embedded outpost gekoppeld. Authorization flow `pp-admin-authorization` met TOTP-validatie voor de adminapp.
 - **Getest:** Check access voor vijf combinaties (verwachte Yes/No); outpost vanaf edge01: ping `204`, forward-auth-endpoint `302` naar Authentik voor beide hosts.
 - **Misliep / geleerd:**
@@ -187,7 +187,6 @@ Traefik antwoordde nu wel, maar met `504`: de route `join` wees naar `10.20.27.1
   3. Check access toont bij een groepsbinding geen reden bij "No" (geen policy die iets meldt): de groep ontbreekt gewoon.
 - **Volgende keer:** A · stap 7–8 (Traefik-middlewares en -routers), daarna IAM-01, IAM-02, MAP-01..03.
 - **Links:** `docs/operations/installation-runbook.md` (forward auth) · configuratiecontroles in `acceptance-tests.md`
-
 
 #### 2026-12-08 – Finn + Delmar – tests IAM-01, IAM-02, MAP-01..03
 - **Gedaan:** adminapp en kaart getest via de echte routes (Delmar: IAM-01, IAM-02, MAP-02 `t-player`; Finn: MAP-01, MAP-02 `t-media`/`t-pending`, MAP-03).
@@ -210,7 +209,6 @@ Traefik antwoordde nu wel, maar met `504`: de route `join` wees naar `10.20.27.1
 - **Links:** commit … · issue #… · test …
 
 **Laag klaar?** ☐ … ☐ …
-
 
 ## Belangrijkste ontwerpkeuzes
 

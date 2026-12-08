@@ -13,7 +13,8 @@
 | --- | --- | --- | --- |
 | PVE-01 | VM's samen binnen CPU-, RAM- en diskbudget | DEELS (meting na alle diensten open) | 2026-11-19 |
 | SEC-01 | Guest bereikt geen interne of managementzone | PASS (netwerk); webdeel na week 9 | 2026-11-16 |
-| SEC-02 | Staff of playtester bereikt geen beheerinterface | PASS | 2026-12-08 || MGT-01 | IT-beheerder bereikt de VM via SSH | PASS | 2026-11-17 |
+| SEC-02 | Staff of playtester bereikt geen beheerinterface | PASS | 2026-12-08 |
+| MGT-01 | IT-beheerder bereikt de VM via SSH | PASS | 2026-11-17 |
 | VPN-01 | media-user bereikt Jellyfin extern via Traefik over Tailscale, nog altijd via Authentik | DEELS (Jellyfin via Traefik ok; Authentik week 9) | 2026-11-19 |
 | VPN-02 | playtester bereikt game01 op TCP/25565 via Tailscale | PASS | 2026-11-19 |
 | VPN-03 | media-only gebruiker bereikt Minecraft niet | PASS | 2026-11-19 |
@@ -541,6 +542,8 @@ Bewijs: `../evidence/week10/map-01-viewer-allowed.png` (16:58, vóór fix B), `.
 
 **Interpretatie:** de keten lab/tailnet → Split DNS → Traefik → forward auth → game01 werkt; de kaart vraagt geen TOTP (alleen de adminapp). Een `pp-map-viewers`-gebruiker ziet de kaart, verder niets.
 
+---
+
 ## MAP-02 – Aangemelde gebruiker zonder `pp-map-viewers` wordt geweigerd
 
 | # | Tijd | Identiteit (groep) | Verwacht | Werkelijk | Uitvoerder | Status |
@@ -554,6 +557,8 @@ Voorcontrole (Finn, 16:36): Check access `pp-map` → `t-player` No.
 Bewijs: `../evidence/week10/map-02-unauthorized-denied.png`, `../evidence/week10/map-02-t-media-denied_1713.png`, `../evidence/week10/map-02-t-pending-denied_1713.png`, `../evidence/week10/W10_check-access_pp-map_t-player_no.png`
 
 **Interpretatie:** alle drie kunnen inloggen (authenticatie lukt), maar de groepsbinding van `pp-map` weigert de autorisatie. Inloggen ≠ toegang.
+
+---
 
 ## MAP-03 – Kaartbackend niet rechtstreeks bereikbaar, vertrouwt geen identity-header
 
@@ -569,6 +574,7 @@ Bewijs: `../evidence/week10/map-02-unauthorized-denied.png`, `../evidence/week10
 Bewijs rij 2b: `../evidence/map-03-game8081.png`
 Bewijs rij 3: `../evidence/week10/iam-02-spoof-map-302.png`
 
+---
 
 ## MC-01 – Toegelaten en gewhiteliste playtester kan joinen
 
@@ -614,21 +620,24 @@ Opmerking: `mc-send-to-console` moet met `--user 1000` draaien; een commando dat
 **Aanvulling 2026-12-08:** een eerste poging (12:14) slaagde ondanks `white-list=true`, omdat `DelmarRamcic` operator was (ops omzeilen de whitelist). Na `deop` en `MC_OPS` leeg in `.env` weigert de whitelist hem wel. Daarmee zijn er nu twee onafhankelijke lagen: Tailscale-ACL (rij 1) en whitelist (rij 3).
 Bewijs: `../evidence/iam-06/IAM-06_D4-1_not-whitelisted_1219.png`, `../evidence/iam-06/IAM-06_D4-1_mc-log-not-whitelisted_1223.png`, `../evidence/iam-06/IAM-06_fix_deop-ops-leeg_1218.png`
 
+---
 
 ## Configuratiecontroles (zonder test-ID)
 
 | Datum | Controle | Resultaat |
 | --- | --- | --- |
+| 2026-11-12 | `sudo sshd -T` op de drie VM's | `permitrootlogin no`, `passwordauthentication no`, `kbdinteractiveauthentication no`, `allowgroups sshadmins` |
 | 2026-11-17 | Tailscale admin-console → Machines | edge01, game01, media01 verbonden met `tag:edge`, `tag:game`, `tag:media`; `Expiry disabled`; geen subnetroutes of exit nodes (zie ADR-0004) |
+| 2026-11-19 | Policy aangescherpt; alle VPN- en MC-tests opnieuw gedraaid | resultaten opgenomen in de tabellen hierboven (datum 2026-11-19) |
 | 2026-12-08 | Authentik forward auth: providers `pp-admin` en `pp-map` (Forward auth, single application) in de embedded outpost; test vanaf edge01 zonder Traefik | `…/outpost.goauthentik.io/ping` → `204`; `…/auth/traefik` met `X-Forwarded-Host: admin.pixelpeak.test` en `map.pixelpeak.test` → `302` naar `http://auth.pixelpeak.test/application/o/authorize/?…response_type=code…` (eerste poging `404`: outpost had de nieuwe providers nog niet geladen) |
 | 2026-12-08 | Authentik Check access (voorcontrole IAM-01, MAP-01, MAP-02) | `pp-admin`: `t-admin` Yes, `t-map` No · `pp-map`: `t-map` Yes, `t-admin` Yes, `t-player` No |
 | 2026-12-08 | TOTP-stap adminapp | flow `pp-admin-authorization` met Authenticator Validation stage (alleen TOTP, `seconds=0`, niet geconfigureerd → registratie afdwingen); token validity `pp-admin` = `hours=1` |
 
-Bewijs: `../evidence/VPN-04-machines.png`
-| 2026-11-12 | `sudo sshd -T` op de drie VM's | `permitrootlogin no`, `passwordauthentication no`, `kbdinteractiveauthentication no`, `allowgroups sshadmins` |
-| 2026-11-19 | Policy aangescherpt; alle VPN- en MC-tests opnieuw gedraaid | resultaten opgenomen in de tabellen hierboven (datum 2026-11-19) |
+Bewijs machines (2026-11-17): `../evidence/VPN-04-machines.png`
 
 Bewijs week 10 (configuratie): `../evidence/week10/W10_check-access_pp-admin_t-admin_yes.png`, `../evidence/week10/W10_check-access_pp-admin_t-map_no.png`, `../evidence/week10/W10_check-access_pp-map_t-map_yes.png`, `../evidence/week10/W10_check-access_pp-map_t-admin_yes.png`, `../evidence/week10/W10_check-access_pp-map_t-player_no.png`, `../evidence/week10/W10_flow-pp-admin-authorization_stage-binding.png`, `../evidence/week10/W10_stage-pp-admin-totp-validate.png`, `../evidence/week10/W10_stage-pp-admin-totp-validate_not-configured.png`, `../evidence/week10/W10_provider-pp-admin_authorization-flow.png`, `../evidence/week10/W10_provider-pp-admin_token-validity-1h.png`
+
+---
 
 ## ERR-01 – Foutpoort-oefening en herstel op Traefik-backend
 
@@ -642,6 +651,8 @@ Bewijs week 10 (configuratie): `../evidence/week10/W10_check-access_pp-admin_t-a
 | 3 | 2026-11-19 | `edge01` | `join`-backend hersteld naar `:8082` (`git pull --rebase`) en `curl -sI -H "Host: join.pixelpeak.test" http://10.20.27.101/` | `200 OK` | `HTTP/1.1 200 OK` (`Etag: "6afefe02-eab"`, `nginx/1.30.6`) | PASS |
 
 Bewijs: `../evidence/prx-504-gateway-timeout.png`
+
+---
 
 ## IAM-01 – Adminapp vereist IT-groep en TOTP
 
@@ -660,6 +671,8 @@ Bewijs: `../evidence/week10/iam-01-media-admin-denied.png`, `../evidence/week10/
 
 **Interpretatie:** drie lagen beslissen apart: Authentik weigert wie niet in `pp-it-admins` zit (rij 1); een IT-admin komt pas binnen na een tweede factor (rij 2–3); de adminapp zelf heeft geen login en toont alleen wat de outpost na een geslaagde controle meestuurt. De seed en QR-code zijn nergens bewaard of gefotografeerd.
 
+---
+
 ## IAM-02 – Aangeleverde identity-header omzeilt forward auth niet
 
 **Voormeting 2026-12-08 (edge01 → adminapp rechtstreeks, zonder Traefik):**
@@ -669,6 +682,7 @@ PixelPeak adminapp
 Gebruiker: akadmin
 Groepen:
 ```
+**Interpretatie voormeting:** de adminapp neemt een vervalste identiteitsheader blind over. Dat is alleen aanvaardbaar zolang (1) uitsluitend edge01 de backend bereikt (PRX-03 rij 1c: laptop via lab en tailnet `exit=28`) en (2) Traefik inkomende `X-authentik-*`-headers van clients verwijdert vóór forward auth. Punt 2 wordt in week 10 getest met dezelfde header via `http://admin.pixelpeak.test` (verwacht: doorverwezen naar Authentik, nooit "Gebruiker: akadmin").
 
 **Hoofdtest 2026-12-08 (Delmar, laptop via lab → Traefik op edge01):**
 
@@ -679,9 +693,7 @@ Groepen:
 
 Bewijs: `../evidence/week10/iam-02-spoof-admin-302.png`, `../evidence/week10/iam-02-spoof-map-302.png`
 
-**Interpretatie:** dezelfde vervalste header die de adminapp rechtstreeks blind overnam (voormeting), levert via Traefik niets op: `strip-identity` wist de `X-authentik-*`-headers van de client en forward auth stuurt zonder geldige sessie door naar Authentik. Samen met PRX-03 rij 1c (backend 8083 alleen vanaf edge01) is de spoofing-route dicht.
-
-**Interpretatie:** de adminapp neemt een vervalste identiteitsheader blind over. Dat is alleen aanvaardbaar zolang (1) uitsluitend edge01 de backend bereikt (PRX-03 rij 1c: laptop via lab en tailnet `exit=28`) en (2) Traefik inkomende `X-authentik-*`-headers van clients verwijdert vóór forward auth. Punt 2 wordt in week 10 getest met dezelfde header via `http://admin.pixelpeak.test` (verwacht: doorverwezen naar Authentik, nooit "Gebruiker: akadmin").
+**Interpretatie hoofdtest:** dezelfde vervalste header die de adminapp rechtstreeks blind overnam (voormeting), levert via Traefik niets op: `strip-identity` wist de `X-authentik-*`-headers van de client en forward auth stuurt zonder geldige sessie door naar Authentik. Samen met PRX-03 rij 1c (backend 8083 alleen vanaf edge01) is de spoofing-route dicht.
 
 ---
 
@@ -778,6 +790,7 @@ Bewijs: `../evidence/iam-06/IAM-06_D1-1_check-access-jellyfin-voor_1040.png`, `.
 
 **Opmerking rij 2:** een eerste poging gaf "Not Found" door een foutieve URL (`/next=/if/admin/` als pad). Die poging telt niet; de hertest met de correcte URL staat hierboven.
 
+---
 
 ## IAM-06 – Goedkeuring en offboarding wijzigen alleen de bedoelde rechten
 
