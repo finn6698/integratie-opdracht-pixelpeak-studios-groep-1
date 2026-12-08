@@ -733,7 +733,7 @@ Invitation used · Anonymous user · 2026-12-03 13:34:22 · 100.75.153.112
 - Authentik maskeert het token zelf in de auditlog (`itoken: ****`). De `invitation_uuid` is wel zichtbaar en is bij Authentik gelijk aan het token, dus die is in de screenshot zwartgemaakt.
 - Het client-IP in de log is het Tailscale-IP van de laptop (100.75.153.112), niet dat van edge01: Authentik krijgt het echte client-IP van Traefik via `X-Forwarded-For`.
 
-**Bevinding:** `kandidaat1` werd aangemaakt als type **Internal**. Voor externe playtesters is **External** de bedoeling (least privilege voor buitenstaanders). Dit hoort bij de opdracht (account in pending, geen servicerechten), dus geen FAIL. Actie: user write stage van `pp-enrollment` → User type **External**; `kandidaat1` aanpassen of hertesten met `kandidaat2`. Status: `<open / opgelost op datum>`.
+**Bevinding:** `kandidaat1` werd aangemaakt als type **Internal**. Voor externe playtesters is **External** de bedoeling (least privilege voor buitenstaanders). Dit hoort bij de opdracht (account in pending, geen servicerechten), dus geen FAIL. Actie: user write stage van `pp-enrollment` → User type **External**; `kandidaat1` aanpassen of hertesten met `kandidaat2`. Status: **opgelost op 2026-12-08** door Delmar (user write stage → External, `kandidaat1` omgezet; zie IAM-06 precondities). Bewijs: `../evidence/iam-03-bevinding-internal.png` (type Internal op 2026-12-03).
 
 ---
 
@@ -754,6 +754,8 @@ Invitation used · Anonymous user · 2026-12-03 13:34:22 · 100.75.153.112
 - `../evidence/iam-04b-expired.png`
 - `../evidence/iam-04c-no-token.png`
 - `../evidence/iam-04d-modified-token.png`
+
+In alle screenshots is de token-waarde in de adresbalk zwartgemaakt. Variant a is herkend aan de token van IAM-03; b en d zijn toegewezen op basis van de testvolgorde (beide tonen dezelfde weigering).
 
 **Interpretatie:**
 - Single use werkt: na gebruik wordt de uitnodiging verwijderd, hergebruik is onmogelijk (a).
@@ -782,6 +784,8 @@ Invitation used · Anonymous user · 2026-12-03 13:34:22 · 100.75.153.112
 **Bewijs:**
 - `../evidence/iam-05-dashboard.png`
 - `../evidence/iam-05-admin-redirect.png`
+
+Opmerking: deze twee screenshots dateren van 2026-12-03 (rij 1 en 2), toen er nog geen applicaties bestonden.
 
 - **Hertest 2026-12-08 (rij 1 en 4):** `kandidaat1` is sinds 2026-12-08 een **External**-gebruiker (bevinding IAM-03 opgelost). External-gebruikers krijgen geen Authentik-gebruikersportaal, dus de app-lijst bestaat voor hen niet; de toegang tot Jellyfin is daarom aangetoond met *Applications → Jellyfin → Check access*.
 Bewijs: `../evidence/iam-06/IAM-06_D1-1_check-access-jellyfin-voor_1040.png`, `../evidence/iam-06/IAM-06_F1-2_jellyfin-sso-pending-geweigerd_1041.png`
