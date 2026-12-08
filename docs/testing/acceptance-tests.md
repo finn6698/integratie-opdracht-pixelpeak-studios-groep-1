@@ -575,10 +575,15 @@ Bewijs: `../evidence/iam-06/IAM-06_D4-1_not-whitelisted_1219.png`, `../evidence/
 | Datum | Controle | Resultaat |
 | --- | --- | --- |
 | 2026-11-17 | Tailscale admin-console → Machines | edge01, game01, media01 verbonden met `tag:edge`, `tag:game`, `tag:media`; `Expiry disabled`; geen subnetroutes of exit nodes (zie ADR-0004) |
+| 2026-12-08 | Authentik forward auth: providers `pp-admin` en `pp-map` (Forward auth, single application) in de embedded outpost; test vanaf edge01 zonder Traefik | `…/outpost.goauthentik.io/ping` → `204`; `…/auth/traefik` met `X-Forwarded-Host: admin.pixelpeak.test` en `map.pixelpeak.test` → `302` naar `http://auth.pixelpeak.test/application/o/authorize/?…response_type=code…` (eerste poging `404`: outpost had de nieuwe providers nog niet geladen) |
+| 2026-12-08 | Authentik Check access (voorcontrole IAM-01, MAP-01, MAP-02) | `pp-admin`: `t-admin` Yes, `t-map` No · `pp-map`: `t-map` Yes, `t-admin` Yes, `t-player` No |
+| 2026-12-08 | TOTP-stap adminapp | flow `pp-admin-authorization` met Authenticator Validation stage (alleen TOTP, `seconds=0`, niet geconfigureerd → registratie afdwingen); token validity `pp-admin` = `hours=1` |
 
 Bewijs: `../evidence/VPN-04-machines.png`
 | 2026-11-12 | `sudo sshd -T` op de drie VM's | `permitrootlogin no`, `passwordauthentication no`, `kbdinteractiveauthentication no`, `allowgroups sshadmins` |
 | 2026-11-19 | Policy aangescherpt; alle VPN- en MC-tests opnieuw gedraaid | resultaten opgenomen in de tabellen hierboven (datum 2026-11-19) |
+
+Bewijs week 10 (configuratie): `../evidence/week10/W10_check-access_pp-admin_t-admin_yes.png`, `../evidence/week10/W10_check-access_pp-admin_t-map_no.png`, `../evidence/week10/W10_check-access_pp-map_t-map_yes.png`, `../evidence/week10/W10_check-access_pp-map_t-admin_yes.png`, `../evidence/week10/W10_check-access_pp-map_t-player_no.png`, `../evidence/week10/W10_flow-pp-admin-authorization_stage-binding.png`, `../evidence/week10/W10_stage-pp-admin-totp-validate.png`, `../evidence/week10/W10_stage-pp-admin-totp-validate_not-configured.png`, `../evidence/week10/W10_provider-pp-admin_authorization-flow.png`, `../evidence/week10/W10_provider-pp-admin_token-validity-1h.png`
 
 ## ERR-01 – Foutpoort-oefening en herstel op Traefik-backend
 
