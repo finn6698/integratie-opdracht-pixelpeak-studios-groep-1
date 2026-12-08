@@ -253,3 +253,27 @@ curl -s http://10.20.27.102:8083               # PixelPeak adminapp
 curl -s --max-time 3 http://10.20.27.102:8083; echo "exit=$?"   # exit=28
 ```
 **Waarschuwing:** de app gelooft elke `X-authentik-*`-header. Poort 8083 nooit openzetten voor andere bronnen; Traefik moet client-headers met die namen verwijderen (`strip-identity`, IAM-02).
+
+## media01 – Authentik forward auth (week 10)
+
+### Providers en apps
+| App / slug | Provider | External host | Authorization flow | Token validity | Bindings |
+| --- | --- | --- | --- | --- | --- |
+| `pp-admin` | Proxy, Forward auth (single application) | `http://admin.pixelpeak.test` | `pp-admin-authorization` (TOTP) | `hours=1` | `pp-it-admins` |
+| `pp-map` | Proxy, Forward auth (single application) | `http://map.pixelpeak.test` | `default-provider-authorization-implicit-consent` | `hours=24` | `pp-map-viewers`, `pp-it-admins` |
+
+Beide apps zijn gekoppeld aan de **authentik Embedded Outpost** (`authentik_host` = `http://auth.pixelpeak.test/`).
+
+### TOTP-flow `pp-admin-authorization`
+- Designation: Authorization · Authentication: Require authentication · Title: "Bevestig met je authenticator-code"
+- Stage `pp-admin-totp-validate` (Authenticator Validation, order 10): device classes alleen TOTP, last validation threshold `seconds=0`, not configured action **Force the user to configure an authenticator** met `default-authenticator-totp-setup`.
+- TOTP-toestel registreren buiten beeld: geen QR-code, seed of code op screenshots of in Git.
+
+### Controle vanaf edge01
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" -H "Host: admin.pixelpeak.test" \
+  http://10.20.27.102:9000/outpost.goauthentik.io/ping                         # 204
+curl -sI -H "X-Forwarded-Host: admin.pixelpeak.test" -H "X-Forwarded-Proto: http" -H "X-Forwarded-Uri: /" \
+  http://10.20.27.102:9000/outpost.goauthentik.io/auth/traefik | grep -iE "^HTTP"   # 302 (idem map.)
+```
+`404` = app niet (of nog niet) in de outpost: 30 s wachten en opnieuw testen.
