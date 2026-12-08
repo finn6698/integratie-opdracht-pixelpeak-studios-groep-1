@@ -127,6 +127,20 @@ Een HTTP-antwoord van Traefik (502 of 504, want de join-pagina draaide nog niet)
 - **Volgende keer:** user write stage op External zetten (afspreken met Delmar, die de flow `pp-enrollment` bouwde op 2026-12-03 tussen 13:00 en 13:30); Jellyfin-OIDC (stap 10–13).
 - **Links:** tests IAM-03, IAM-04, IAM-05
 
+#### 2026-12-08 – Finn + Delmar – IAM-06 goedkeuring en offboarding
+- **Gedaan:** volledige levenscyclus van `kandidaat1` (pending → `pp-media-users` → gedeactiveerd) in Authentik en Jellyfin; netwerktoegang van player-test ingetrokken in Tailscale; whitelist-weigering aangetoond (MC-02 rij 3). Taakverdeling: Delmar beheer (Authentik/Jellyfin) + speler, Finn kandidaat + netwerk (Tailscale/whitelist) + bewijs.
+- **Misliep / geleerd:**
+  1. External-gebruikers hebben geen Authentik-portaal → toegang aantonen met *Check access* i.p.v. de app-lijst.
+  2. `mc-send-to-console` geeft geen output; het antwoord staat in `docker logs mc` (in UTC). Een te klein `--since`-venster gaf eerst een lege grep.
+  3. Delmar kon als IT-admin niet spelen: de policy weigerde dat bewust (test met `deny tag:game:25565`). Spelen als admin = bewust in `group:mc-players` + test aanpassen.
+  4. **Operators omzeilen de whitelist.** Delmar stond via `MC_OPS` in `ops.json`; daardoor was de whitelist voor hem geen laag. Fix: deop + `MC_OPS` leeg, gecontroleerd na herstart.
+  5. `MC_WHITELIST` in `.env` zet spelers terug bij een herstart → offboarding moet ook `.env` aanpassen.
+  6. Policy-tests in Tailscale moeten mee aangepast worden bij elke offboarding (player-test `accept` → `deny`); dat dwingt bewuste wijzigingen af.
+  7. Precondities net vóór de test vastleggen: `kandidaat1` zat tussen 10:23 en 10:39 al in `pp-media-users` (te vroeg toegevoegd); de auditlog toonde precies wanneer en vanaf welk IP.
+- **Volgende keer:** screenshots meteen redigeren (e-mailadressen in `tailscale switch --list` en Tailscale-logs, `state` in de statusbalk van de browser).
+- **Links:** IAM-05, IAM-06, MC-02; `docs/access/enrollment-lifecycle.md`; `docs/testing/iam-06-stappenplan.md`
+  
+
 ## Week 10 – Identity-aware toegang
 
 #### JJJJ-MM-DD – naam – onderwerp
