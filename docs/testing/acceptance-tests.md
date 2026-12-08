@@ -540,7 +540,7 @@ Bewijs: `../evidence/mc-01-lab-nc.png`, `../evidence/vpn-02-mc-access.png`, `../
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | 2026-11-19 | `media-test` (Tailscale) | `nc -vz -w3 100.111.224.124 25565` | time-out | `Ncat: TIMEOUT.` | PASS |
 | 2 | 2026-11-19 | edge01 (lab) | `nc -vz -w3 10.20.27.103 25575` | geweigerd | `Connection refused` | PASS |
-| 3 | gepland | `DelmarRamcic` tijdelijk van de whitelist, joinen via lab (10.20.27.103) | joinen | "You are not white-listed on this server" | voorbereiding ok (zie hieronder), join-poging nog uit te voeren | open |
+| 3 | 2026-12-08 | `DelmarRamcic` (Tailscale, in `group:mc-players`) van de whitelist, operatorrechten afgenomen | joinen | "You are not white-listed on this server" | log 12:18:27: `Disconnecting DelmarRamcic (/100.126.252.69:47534): You are not white-listed on this server!` | PASS (na fix, zie IAM-06 bevinding B) |
 
 Bewijs: `../evidence/vpn-03-nc-game25565.png`, `../evidence/mc-rcon-closed.png`
 
@@ -555,7 +555,9 @@ Opmerking: `mc-send-to-console` moet met `--user 1000` draaien; een commando dat
 
 **Interpretatie:** netwerk (Tailscale-ACL) en applicatie (RCON uit) weigeren elk apart. Rij 3 toont nog de whitelist als tweede, applicatiespecifieke controle.
 
----
+**Aanvulling 2026-12-08:** een eerste poging (12:14) slaagde ondanks `white-list=true`, omdat `DelmarRamcic` operator was (ops omzeilen de whitelist). Na `deop` en `MC_OPS` leeg in `.env` weigert de whitelist hem wel. Daarmee zijn er nu twee onafhankelijke lagen: Tailscale-ACL (rij 1) en whitelist (rij 3).
+Bewijs: `../evidence/IAM-06_D4-1_not-whitelisted_1219.png`, `../evidence/IAM-06_D4-1_mc-log-not-whitelisted_1223.png`, `../evidence/IAM-06_fix_deop-ops-leeg_1218.png`
+
 
 ## Configuratiecontroles (zonder test-ID)
 
