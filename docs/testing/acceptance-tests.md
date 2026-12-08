@@ -35,14 +35,14 @@
 | IAM-02 | aangeleverde identity-header omzeilt forward auth niet | BLOCKED (week 10) | – |
 | IAM-03 | geldige uitnodiging maakt account in `pp-pending-players` | PASS (bevinding: type Internal) | 2026-12-03 |
 | IAM-04 | ongeldige, verlopen of hergebruikte uitnodiging geweigerd | PASS | 2026-12-03 |
-| IAM-05 | pending account krijgt geen rechten | DEELS (Authentik en Minecraft ok; Jellyfin, kaart en admin na week 9–10) | 2026-12-03 |
-| IAM-06 | goedkeuring en offboarding wijzigen alleen bedoelde rechten | BLOCKED (week 9) | – |
+| IAM-05 | pending account krijgt geen rechten | DEELS (rij 1–4 PASS; rij 5 kaart/admin na week 10) | 2026-12-08 |
+| IAM-06 | goedkeuring en offboarding wijzigen alleen bedoelde rechten | PASS (3 bevindingen, opgelost) | 2026-12-08 |
 | MAP-01 | `pp-map-viewers` ziet de kaart via Traefik | BLOCKED (week 10) | – |
 | MAP-02 | aangemelde gebruiker zonder `pp-map-viewers` geweigerd | BLOCKED (week 10) | – |
 | MAP-03 | kaartbackend niet rechtstreeks bereikbaar, vertrouwt geen identity-header | DEELS (Tailscale-pad ok) | 2026-11-19 |
 | FAIL-01 | veilig gedrag bij IdP/outpost-uitval; join-pagina blijft werken | BLOCKED (week 10) | – |
 | MC-01 | toegelaten, gewhiteliste playtester kan joinen | PASS | 2026-11-19 |
-| MC-02 | niet-toegelaten externe gebruiker bereikt Minecraft niet; RCON dicht | PASS (whitelist-weigering nog te tonen) | 2026-11-19 |
+| MC-02 | niet-toegelaten externe gebruiker bereikt Minecraft niet; RCON dicht | PASS | 2026-12-08 |
 
 ---
 
@@ -654,15 +654,17 @@ Invitation used · Anonymous user · 2026-12-03 13:34:22 · 100.75.153.112
 
 | # | Actie | Verwacht | Werkelijk | Status |
 | --- | --- | --- | --- | --- |
-| 1 | inloggen op `auth.pixelpeak.test` | geen applicaties, geen knop "Admin interface" | "No Applications available"; geen admin-knop rechtsboven | PASS (herhalen zodra er applicaties bestaan) |
+| 1 | `kandidaat1` (External, enkel `pp-pending-players`): Authentik-portaal + Check access op app Jellyfin | geen toegang tot apps | portaal: "Interface can only be accessed by internal users" (10:34); Check access Jellyfin → Passing **No** (10:40) | PASS (2026-12-08) |
 | 2 | ingelogd `http://auth.pixelpeak.test/if/admin/` openen | geen toegang tot beheer | doorgestuurd naar `/if/user/#/library` | PASS |
 | 3 | Minecraft via Tailscale | geen netwerktoegang | `kandidaat1` heeft geen tailnet-account en zit niet in `group:mc-players`; zie VPN-03 voor de ACL-weigering | PASS (argument) |
-| 4 | Jellyfin via SSO | Authentik weigert | – | BLOCKED (na Jellyfin-OIDC, week 9 stap 10–13) |
-| 5 | `map.pixelpeak.test`, `admin.pixelpeak.test` | geweigerd | – | BLOCKED (week 10) |
+| 4 | Jellyfin via SSO als `kandidaat1` | Authentik weigert | "Permission denied – Request has been denied" (10:41); authorize-URL toont `response_type=code` + `code_challenge` (PKCE) | PASS (2026-12-08) || 5 | `map.pixelpeak.test`, `admin.pixelpeak.test` | geweigerd | – | BLOCKED (week 10) |
 
 **Bewijs:**
 - `../evidence/iam-05-dashboard.png`
 - `../evidence/iam-05-admin-redirect.png`
+
+- **Hertest 2026-12-08 (rij 1 en 4):** `kandidaat1` is sinds 2026-12-08 een **External**-gebruiker (bevinding IAM-03 opgelost). External-gebruikers krijgen geen Authentik-gebruikersportaal, dus de app-lijst bestaat voor hen niet; de toegang tot Jellyfin is daarom aangetoond met *Applications → Jellyfin → Check access*.
+Bewijs: `../evidence/IAM-06_D1-1_check-access-jellyfin-voor_1040.png`, `../evidence/IAM-06_F1-2_jellyfin-sso-pending-geweigerd_1041.png`
 
 **Opmerking rij 1:** op het moment van de test bestonden er nog geen applicaties in Authentik. "No Applications available" bewijst dus nog niet dat `kandidaat1` geweigerd wordt voor een bestaande app. Herhalen na het aanmaken van de Jellyfin-applicatie.
 
