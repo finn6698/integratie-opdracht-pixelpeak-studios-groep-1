@@ -178,6 +178,16 @@ Traefik antwoordde nu wel, maar met `504`: de route `join` wees naar `10.20.27.1
 - **Volgende keer:** stap 3–6 (proxy providers, bindings, outpost, TOTP).
 - **Links:** PRX-03, IAM-02 · `docs/operations/installation-runbook.md` (adminapp)
 
+- #### 2026-12-08 – Finn – stap 3–6: proxy providers, bindings, outpost en TOTP
+- **Gedaan:** proxy providers `pp-admin` en `pp-map` (forward auth, single application), bindings (`pp-admin` → `pp-it-admins`; `pp-map` → `pp-map-viewers` + `pp-it-admins`), beide aan de embedded outpost gekoppeld. Authorization flow `pp-admin-authorization` met TOTP-validatie voor de adminapp.
+- **Getest:** Check access voor vijf combinaties (verwachte Yes/No); outpost vanaf edge01: ping `204`, forward-auth-endpoint `302` naar Authentik voor beide hosts.
+- **Misliep / geleerd:**
+  1. De eerste forward-auth-test gaf `404`; even later `302`. De embedded outpost laadt nieuwe providers met vertraging → na een wijziging eerst wachten en hertesten.
+  2. De TOTP-stage draait alleen bij een nieuwe autorisatie. Met de standaard token validity (`hours=24`) zou een admin maar één keer per dag een code geven → voor `pp-admin` bewust `hours=1`; de kaart houdt `hours=24`.
+  3. Check access toont bij een groepsbinding geen reden bij "No" (geen policy die iets meldt): de groep ontbreekt gewoon.
+- **Volgende keer:** A · stap 7–8 (Traefik-middlewares en -routers), daarna IAM-01, IAM-02, MAP-01..03.
+- **Links:** `docs/operations/installation-runbook.md` (forward auth) · configuratiecontroles in `acceptance-tests.md`
+
 **Laag klaar?** ☐ … ☐ …
 
 ## Week 11 – Finale integratie
