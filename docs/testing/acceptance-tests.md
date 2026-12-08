@@ -669,3 +669,89 @@ Bewijs: `../evidence/IAM-06_D1-1_check-access-jellyfin-voor_1040.png`, `../evide
 **Opmerking rij 1:** op het moment van de test bestonden er nog geen applicaties in Authentik. "No Applications available" bewijst dus nog niet dat `kandidaat1` geweigerd wordt voor een bestaande app. Herhalen na het aanmaken van de Jellyfin-applicatie.
 
 **Opmerking rij 2:** een eerste poging gaf "Not Found" door een foutieve URL (`/next=/if/admin/` als pad). Die poging telt niet; de hertest met de correcte URL staat hierboven.
+
+
+## IAM-06 – Goedkeuring en offboarding wijzigen alleen de bedoelde rechten
+
+- **Datum:** 2026-12-08, 10:14–12:35
+- **Uitvoerders:** Delmar (IT-admin in Authentik en Jellyfin, Minecraft-speler), Finn (kandidaat, Tailscale, whitelist, bewijs bundelen). Wie goedkeurt of offboardt, test niet zelf als gebruiker.
+- **Identiteiten:** `kandidaat1` (Authentik/Jellyfin), `player-test` (Tailscale), `DelmarRamcic` (whitelist)
+- **Stappenplan:** `docs/testing/iam-06-stappenplan.md`
+
+### Precondities
+| Tijd | Controle | Resultaat |
+| --- | --- | --- |
+| 10:14 | `tailscale switch --list` | media-test, player-test, finn (actief) |
+| 10:16 | user write stage `pp-enrollment-write` → User type **External** | opgeslagen (lost bevinding IAM-03 op) |
+| 10:19 | `kandidaat1` → External, actief, enkel `pp-pending-players` | OK |
+| 10:16 (log) | `whitelist list` | DelmarRamcic stond **al** op de whitelist (na 03/12 teruggezet) |
+
+### Fase 1 – vóór goedkeuring
+| # | Tijd | Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- | --- |
+| 1.1 | 10:34 | `kandidaat1` → Authentik-portaal | geen apps | "Interface can only be accessed by internal users" | PASS |
+| 1.2 | 10:40 | Check access Jellyfin → `kandidaat1` | No | Passing **No** | PASS |
+| 1.3 | 10:41 | Jellyfin-SSO als `kandidaat1` | Authentik weigert | "Permission denied" | PASS |
+| 1.4 | 10:50 | player-test → `nc -vz -w3 100.111.224.124 25565` | verbonden (zit nog in `group:mc-players`) | `Connected to 100.111.224.124:25565` | PASS |
+
+### Fase 2 – goedkeuring
+| # | Tijd | Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- | --- |
+| 2.1 | 10:44:02 | Delmar: `kandidaat1` → `pp-pending-players` eraf, `pp-media-users` erbij | enkel `pp-media-users`, geen superuser | idem; event *Model updated* (group `pp-media-users`) | PASS |
+| 2.2 | 10:45 | Check access Jellyfin → `kandidaat1` | Yes | Passing **Yes** | PASS |
+| 2.3 | 10:56–10:57 | `kandidaat1` via SSO in Jellyfin | bibliotheek zichtbaar | Jellyfin-home met bibliotheek `films` | PASS |
+| 2.4 | 11:12:59, 11:16:23 | Delmar joint Minecraft via Tailscale | joint | log: `DelmarRamcic joined the game` | PASS (na bevinding A) |
+
+### Fase 3 – offboarding
+| # | Tijd | Systeem | Actie | Resultaat |
+| --- | --- | --- | --- | --- |
+| 3.1 | 11:25:31 | Minecraft | `whitelist remove DelmarRamcic` (+ `kick`; Delmar was al offline sinds 11:18) | log: `Removed DelmarRamcic from the whitelist` |
+| 3.2 | 11:25:48 | Authentik | `kandidaat1` → Deactivate | Active: No |
+| 3.3 | 11:26:40 | Authentik | groepen afgenomen | "No objects found" |
+| 3.4 | ±11:26 | Authentik | sessies verwijderd | gedaan (bevestigd door Delmar, geen screenshot) |
+| 3.5 | 11:30 → 11:31 | Jellyfin | devices van `kandidaat1` (10:38, 10:56) verwijderd | 11 → 9 devices |
+| 3.6 | 11:34 | Jellyfin | `kandidaat1` → "Disable this user" | aangevinkt |
+| 3.7 | 11:34 | Tailscale | player-test uit `group:mc-players`; zijn policy-test `accept` → `deny` | *Update policy file for tailnet* |
+
+### Fase 4 – controles
+| # | Tijd | Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- | --- |
+| 4.1 | 11:37 | open Jellyfin-tabblad van `kandidaat1` herladen | geen toegang | loginscherm, sessie weg | PASS |
+| 4.2 | 11:41:04 / 11:43 | nieuwe SSO-login `kandidaat1` | geweigerd | "Invalid password"; event *Failed login* | PASS |
+| 4.3 | 11:46 | player-test → `nc -vz -w3 100.111.224.124 25565` | time-out | `Ncat: TIMEOUT.` | PASS |
+| 4.4 | 11:34 | Tailscale Logs → Configuration | wijziging gelogd | *Update policy file for tailnet* (actor Finn) | PASS |
+| 4.5 | 11:51 | Authentik-events | deactivatie gelogd | *Model updated* 11:25:48 + 11:26:40, *Failed login* 11:41:04 | PASS |
+| 4.6 | 12:14 | Delmar joint na whitelist remove | "not white-listed" | joint **toch** | FAIL → bevinding B |
+| 4.6b | 12:18:27 | hertest na `deop` | "not white-listed" | log: `Disconnecting DelmarRamcic (/100.126.252.69:47534): You are not white-listed on this server!` + melding in de client | PASS |
+
+### Fase 5 – terugzetten
+- DelmarRamcic terug op de whitelist (±12:25) en joint als gewone speler, **zonder** operatorrechten → PASS.
+- Finn terug op het eigen Tailscale-account.
+- player-test bewust offboarded gelaten (uit `group:mc-players`, policy-test `deny`); terugzetten alleen als een latere test hem als speler nodig heeft.
+- `kandidaat1` blijft gedeactiveerd (bewijs van de offboarding).
+
+### Bevindingen
+**A – Delmar (IT-admin) had geen speltoegang (11:05).** Time-out op `100.111.224.124:25565`, terwijl `tailscale ping` wel antwoordde → ACL-weigering. Oorzaak (Logs → Configuration): Delmar zat nooit in `group:mc-players` en zijn policy-test eiste expliciet `"deny": ["tag:game:25565", ...]`. Geen regressie: de policy deed wat ze moest doen (IT-admin ≠ speler). Fix om 11:12 (Delmar): toegevoegd aan `group:mc-players`, `tag:game:25565` van zijn `deny`- naar zijn `accept`-lijst. `tag:media:8096` en `tag:game:8081` blijven geweigerd.
+
+**B – Operator omzeilt de whitelist (12:12–12:18).** Na `whitelist remove` (12:12:55) kon Delmar toch joinen, ondanks `white-list=true` en `enforce-whitelist=true`. Oorzaak: `ops.json` bevatte `DelmarRamcic` (level 4), gevuld via `OPS: ${MC_OPS}` uit `game01/.env`. Operators omzeilen de whitelist. Tot dan hing zijn toegang dus alleen van de Tailscale-ACL af. Fix: `deop DelmarRamcic` → `ops.json` = `[]` (12:18), `MC_OPS` leeg in `.env`, na herstart blijft `ops.json` `[]` (12:22). Hertest 4.6b PASS. Daarbij vastgesteld: `WHITELIST: ${MC_WHITELIST}` zet een verwijderde speler bij een herstart terug → offboarding moet ook `.env` aanpassen (opgenomen in `enrollment-lifecycle.md` §5).
+
+**C – Precondities fase 1 tijdelijk niet geldig (10:23–10:39).** Delmar voegde `kandidaat1` om 10:23:24 te vroeg toe aan `pp-media-users`; om 10:38:52 lukte daardoor een SSO-login (event *Application authorized*, client-IP van Finns laptop, Jellyfin-device 10:38). Om 10:39:46 teruggedraaid (bevestigd door Delmar). Fase 1 (10:40, 10:41) gebeurde ná het herstel en blijft geldig. De auditlog maakte de afwijking volledig reconstrueerbaar.
+
+### Interpretatie
+- Goedkeuring en offboarding raken drie losse systemen (Authentik, Tailscale, whitelist) plus de Jellyfin-sessies. Elk systeem moest apart aangepast worden; de checklist in `enrollment-lifecycle.md` vangt dat op.
+- Twee onafhankelijke lagen voor Minecraft werken pas sinds bevinding B: Tailscale-ACL (netwerk) en whitelist (applicatie).
+- De policy-tests van Tailscale dwingen bewuste wijzigingen af: zowel bij het offboarden van player-test (3.7) als bij Delmars speltoegang (bevinding A) moest de test mee aangepast worden.
+- Authentik verraadt niet dat een account gedeactiveerd is ("Invalid password") → geen user-enumeratie; de auditlog registreert de poging wel.
+- Niet apart getest: of een lopende Jellyfin-sessie een Authentik-deactivatie alléén overleeft (devices werden vóór de hertest verwijderd).
+
+### Bewijs (`../evidence/`)
+| Stap | Bestand |
+| --- | --- |
+| precondities | `IAM-06_F0-1_tailscale-switch-list_1014.png`, `IAM-06_D0-1_user-write-stage-external_1016.png`, `IAM-06_D0-2_kandidaat1-external_1019.png` |
+| fase 1 | `IAM-06_D1-1_check-access-jellyfin-voor_1040.png`, `IAM-06_F1-2_jellyfin-sso-pending-geweigerd_1041.png`, `IAM-06_F1-3_nc-player-test-ok_1050.png` |
+| fase 2 | `IAM-06_D2-1_kandidaat1-groep-media-users_1044.png`, `IAM-06_D2-1b_check-access-jellyfin-na_1045.png`, `IAM-06_F2-3_jellyfin-kandidaat1-ok_1057.png`, `IAM-06_D2-2_minecraft-join-ok.png`, `IAM-06_F2-5_mc-log-joined_1116.png`, `IAM-06_D2-3_authentik-events-goedkeuring_1124.png` |
+| fase 3 | `IAM-06_F3-1_whitelist-remove-kick_1125.png`, `IAM-06_D3-1_kandidaat1-inactive_1125.png`, `IAM-06_D3-2_kandidaat1-groepen-leeg_1126.png`, `IAM-06_D3-4_jellyfin-devices-voor_1130.png`, `IAM-06_D3-4_jellyfin-devices-na_1131.png`, `IAM-06_D3-5_jellyfin-user-disabled_1134.png`, `IAM-06_F3-2_tailscale-policy-update_1134.png` |
+| fase 4 | `IAM-06_F4-1_jellyfin-sessie-weg_1137.png`, `IAM-06_F4-2_sso-login-inactive-geweigerd_1143.png`, `IAM-06_F4-3_nc-player-test-timeout_1146.png`, `IAM-06_D4-2_authentik-events-offboarding_1151.png`, `IAM-06_F4-5_mc-log-since3h_1210.png`, `IAM-06_D4-1_not-whitelisted_1219.png`, `IAM-06_D4-1_mc-log-not-whitelisted_1223.png` |
+| bevindingen | `IAM-06_bevinding_minecraft-timeout-acl.png`, `IAM-06_bevinding_acl-oorzaak-policy-diff_1112.png`, `IAM-06_fix_deop-ops-leeg_1218.png`, `IAM-06_fix_ops-leeg-na-herstart_1222.png`, `IAM-06_afwijking_app-authorized-kandidaat1_1038.png` |
+
+E-mailadressen zijn vervangen door pseudoniemen; `state`/`code_challenge` zijn zwartgemaakt.
