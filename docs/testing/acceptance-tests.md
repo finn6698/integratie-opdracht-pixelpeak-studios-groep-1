@@ -11,16 +11,16 @@
 
 | ID | Minimale test (opdracht) | Status | Laatst getest |
 | --- | --- | --- | --- |
-| PVE-01 | VM's samen binnen CPU-, RAM- en diskbudget | DEELS (containers binnen limieten; Proxmox-totaal met alle diensten nog te meten) | 2026-12-08 |
-| SEC-01 | Guest bereikt geen interne of managementzone | PASS (netwerk); webdeel na week 9 | 2026-11-16 |
+| PVE-01 | VM's samen binnen CPU-, RAM- en diskbudget | PASS (RAM-marge host krap: 2,4 GiB beschikbaar) | 2026-12-08 |
+| SEC-01 | Guest bereikt geen interne of managementzone | PASS | 2026-12-08 |
 | SEC-02 | Staff of playtester bereikt geen beheerinterface | PASS | 2026-12-08 |
 | MGT-01 | IT-beheerder bereikt de VM via SSH | PASS | 2026-11-17 |
-| VPN-01 | media-user bereikt Jellyfin extern via Traefik over Tailscale, nog altijd via Authentik | DEELS (Jellyfin via Traefik ok; Authentik week 9) | 2026-11-19 |
+| VPN-01 | media-user bereikt Jellyfin extern via Traefik over Tailscale, nog altijd via Authentik | PASS | 2026-12-04 |
 | VPN-02 | playtester bereikt game01 op TCP/25565 via Tailscale | PASS | 2026-11-19 |
 | VPN-03 | media-only gebruiker bereikt Minecraft niet | PASS | 2026-11-19 |
 | VPN-04 | playtester bereikt proxy, Authentik weigert Jellyfin; SSH weigert zonder account en sleutel | PASS | 2026-12-04 |
 | DNS-01 | Jellyfin, kaart en Minecraft via Split DNS | PASS | 2026-11-17 |
-| PRX-01 | Traefik routeert Jellyfin, Authentik, admin, uitnodiging en kaart | DEELS (join + Jellyfin ok; auth, admin, map open) | 2026-11-19 |
+| PRX-01 | Traefik routeert Jellyfin, Authentik, admin, uitnodiging en kaart | PASS | 2026-12-08 |
 | PRX-02 | Jellyfin-poort 8096 niet rechtstreeks bereikbaar | PASS | 2026-11-19 |
 | PRX-03 | database-, uitnodigings-, kaartbackend en dashboard niet breed bereikbaar | PASS | 2026-12-08 |
 | WEB-01 | uitnodigingspagina zonder login, lokaal en via Tailscale | PASS | 2026-11-19 |
@@ -54,6 +54,7 @@
 | 2 | 2026-11-19 | Minecraft-container op game01 actief | `mc`: CPU ±12 %, RAM ±1,42 GiB van limiet 2,5 GiB | PASS |
 | 3 | 2026-12-03 | media01: Authentik + PostgreSQL + Jellyfin + join actief, in rust (Minecraft-sessie liep op game01) | server 786 MiB / 1 GiB (77 %), worker 306 MiB / 768 MiB (40 %), db 81 MiB / 512 MiB (16 %), jellyfin 280 MiB / 1,5 GiB (18 %), join 9 MiB / 64 MiB (14 %) | PASS, maar server-limiet te krap → verhoogd naar 1536m |
 | 4 | 2026-12-08 17:43 | media01 met alle diensten (Jellyfin, Authentik server/worker/db, join, adminapp), in rust | server 470 MiB / 1,5 GiB (30,6 %), worker 279 MiB / 768 MiB (36,3 %), db 107 MiB / 512 MiB (20,9 %), jellyfin 314 MiB / 1,5 GiB (20,5 %), join 8,7 MiB / 64 MiB (13,6 %), adminapp 3,5 MiB / 64 MiB (5,5 %); samen ±1,18 GiB van 4,38 GiB aan limieten | PASS (server ruim onder de nieuwe limiet) |
+| 5 | 2026-12-08 18:04 | Proxmox-host, 3 VM's met alle diensten (week 10) | `qm list`: edge01 1536 MB / 10 GB, media01 5632 MB / 28 GB, game01 3584 MB / 12 GB (= budget 10,5 GB / 50 GB); host RAM 12 / 14 GiB gebruikt, 2,4 GiB beschikbaar, swap 0; local-zfs 20,09 % (±13,3 / 66,2 GiB), ±52,9 GiB vrij; load 1,49 / 0,75 / 0,68 op 5 kernen | PASS |
 
 **Ruwe uitvoer meting 1**
 ```
@@ -66,9 +67,11 @@ Name             Type     Status     Total (KiB)      Used (KiB) Available (KiB)
 local             dir     active        62652544          774784        61877760    1.24%
 local-zfs     zfspool     active        69469464         7591624        61877840   10.93%
 ```
-Bewijs meting 1: `../evidence/PVE-01a.png`, `../evidence/PVE-01b.png`, `../evidence/PVE-01c.png` · meting 2: `../evidence/game01-docker-stats.png`
+Bewijs meting 1: `../evidence/PVE-01a.png`, `../evidence/PVE-01b.png`, `../evidence/PVE-01c.png` · meting 2: `../evidence/game01-docker-stats.png` · meting 5: `../evidence/PVE-01d.png`
 
 **Interpretatie:** nulmeting met ruim voldoende RAM en schijf vrij. Meting 3 na week 9–10 vergelijkt met deze nulmeting.
+
+**Interpretatie meting 5:** de VM's krijgen exact het afgesproken budget (10,5 GB RAM, 50 GB disk, geen ballooning). Schijf ruim binnen de afspraak (≥ 15 GB vrij: ±52,9 GiB). CPU-load blijft ver onder 5 kernen. Het host-RAM steeg van 8,37 GiB (nulmeting) naar 12 GiB, omdat de VM's hun vaste geheugen nu echt gebruiken; het verschil met 10,5 GB is Proxmox zelf en de ZFS-cache (ARC), die krimpt bij geheugendruk. Er is geen swap, dus 2,4 GiB beschikbaar is de echte marge: genoeg voor de huidige diensten, maar geen ruimte om een VM te vergroten of een vierde VM toe te voegen zonder het budget te herzien (risico R1).
 
 **Ruwe uitvoer meting 3:**
 ```
@@ -94,11 +97,22 @@ f2bb2fb3a161   authentik-db       0.00%     80.83MiB / 512MiB   15.79%
 | 3 | 2026-11-12 | media01 | `nc -vz -w3 10.20.27.101 22` | time-out | `Connection timed out` | PASS |
 | 4 | 2026-11-16 | laptop Delmar (lab) | `curl -I --max-time 3 http://10.20.27.102:8082` | time-out | `curl: (28) Connection timed out after 3002 milliseconds` | PASS |
 | 5 | 2026-11-16 | media01 zelf | `curl -I http://10.20.27.102:8082` | 200 (controle: dienst draait) | `HTTP/1.1 200 OK` | PASS |
+| 6 | 2026-12-08 | laptop Finn, gast zonder sessie (lab-entrypoint en tailnet) | `http://admin.pixelpeak.test/` | doorverwezen naar Authentik, geen inhoud | `302` → `auth.pixelpeak.test/application/o/authorize/` (beide ingangen) | PASS |
+| 7 | 2026-12-08 | idem | `http://map.pixelpeak.test/` | doorverwezen naar Authentik, geen inhoud | `302` → `auth.pixelpeak.test/application/o/authorize/` (beide ingangen) | PASS |
 
 Bewijs: `../evidence/SEC-01-nft-edge01.1.png`, `../evidence/SEC-01-nft-edge01.2.png`, `../evidence/SEC-01-nft-edge01.3.png`, `../evidence/SEC-01-nft-media01.png`, `../evidence/SEC-01-nft-game01.png` (regelsets), `../evidence/SEC-01-docker-prerouting1.png`, `../evidence/SEC-01-docker-prerouting2.png` (rij 4–5)
 
 **Interpretatie:** SSH-management is alleen bereikbaar vanaf `ADMIN_IPS` en via Tailscale voor `group:it-admins`; zelfs de VM's onderling niet. Een backendpoort is niet bereikbaar voor een gewone labclient, terwijl de dienst wel draait (rij 5).
-**Open:** guest zonder Authentik-account op `admin.` en `map.` → week 10.
+```
+# 2026-12-08 ±18:05 – laptop Finn, zonder cookies (gast); query-string (client_id, state) afgeknipt
+admin tailnet: 302 http://auth.pixelpeak.test/application/o/authorize/
+admin lab:     302 http://auth.pixelpeak.test/application/o/authorize/
+map tailnet: 302 http://auth.pixelpeak.test/application/o/authorize/
+map lab:     302 http://auth.pixelpeak.test/application/o/authorize/
+```
+Commando: `curl -s -o /dev/null --max-time 5 -w "%{http_code} %{redirect_url}\n" http://<host>.pixelpeak.test/ | cut -d'?' -f1`; voor het lab-entrypoint met `--resolve <host>.pixelpeak.test:80:10.20.27.101`.
+
+**Interpretatie rij 6–7:** een gast zonder Authentik-sessie krijgt van de beheerinterface en de kaart geen inhoud, alleen een doorverwijzing naar de login; zonder account of zonder de juiste groep weigert Authentik daarna (SEC-02, MAP-02).
 
 ---
 
@@ -146,7 +160,7 @@ Bewijs: `../evidence/MGT-01-sshd-T-edge01.png`, `../evidence/MGT-01-sshd-T-media
 | 1 | 2026-11-19 | `nc -vz -w3 100.66.30.11 80` | pad open | `Connection refused.` (vóór Traefik draaide) | PASS (netwerk) |
 | 2 | 2026-11-19 | `nc -vz -w3 100.103.158.2 8096` | time-out | `Ncat: TIMEOUT.` | PASS |
 | 3 | 2026-11-19 | `curl -sI http://jellyfin.pixelpeak.test/` | antwoord van Jellyfin via Traefik | `302 Found`, `Location: web/`, `Server: Kestrel` + Traefik-headers | PASS |
-| 4 | – | Jellyfin-login | doorverwezen naar Authentik | – | BLOCKED (week 9) |
+| 4 | 2026-12-04 | Jellyfin-login via Tailscale (`t-media`, Authentik) | doorverwezen naar Authentik | Authorization Code flow via `auth.pixelpeak.test`, afspelen lukt (JEL-01 rij 2, uitgevoerd via Tailscale) | PASS |
 
 ```
 # rij 3 – media-test actief
@@ -159,8 +173,9 @@ X-Content-Type-Options: nosniff
 X-Frame-Options: SAMEORIGIN
 ```
 Bewijs: `../evidence/VPN-01-nc-edge80.png`, `../evidence/VPN-01-nc-media8096.png`
+Bewijs rij 4: `../evidence/jel-01-authorize-request.png`, `../evidence/jel-01-redirect-code.png` (zelfde test als JEL-01 rij 2)
 
-**Interpretatie rij 3:** de naam lost via Split DNS op naar het tailnet-entrypoint, Traefik routeert naar Jellyfin (`Server: Kestrel` is de webserver van Jellyfin) en voegt de security headers toe. De media-user bereikt Jellyfin dus alleen via Traefik (rechtstreeks 8096: time-out, rij 2). Rij 4 moet nog tonen dat Authentik daarna de login afdwingt.
+**Interpretatie rij 3:** de naam lost via Split DNS op naar het tailnet-entrypoint, Traefik routeert naar Jellyfin (`Server: Kestrel` is de webserver van Jellyfin) en voegt de security headers toe. De media-user bereikt Jellyfin dus alleen via Traefik (rechtstreeks 8096: time-out, rij 2). Rij 4: de login verloopt via Authentik (OIDC, JEL-01 rij 2), ook over Tailscale; een gebruiker zonder `pp-media-users` wordt geweigerd (JEL-02).
 
 ---
 
@@ -304,9 +319,9 @@ $ dig map.pixelpeak.test +short
 | --- | --- | --- | --- |
 | join.pixelpeak.test | 200 | 200 | PASS |
 | jellyfin.pixelpeak.test | setup-wizard bereikbaar | `302 Found` → `web/` (Kestrel), als `media-test` | PASS |
-| auth.pixelpeak.test | `302` → `/flows/-/default/authentication/?next=/` (`X-Powered-By: authentik`, Traefik-headers) | – | PASS (lab) |
-| admin.pixelpeak.test | – | – | BLOCKED (week 10) |
-| map.pixelpeak.test | – | – | BLOCKED (kaart week 8, forward auth week 10) |
+| auth.pixelpeak.test | `302` → `/flows/-/default/authentication/?next=/` (`X-Powered-By: authentik`, Traefik-headers) | gebruikt in de SSO-flow via Tailscale (JEL-01 rij 2, VPN-01 rij 4) | PASS |
+| admin.pixelpeak.test | `302` → Authentik (2026-12-08) | `302` → Authentik (2026-12-08) | PASS (na login: IAM-01) |
+| map.pixelpeak.test | `302` → Authentik (2026-12-08) | `302` → Authentik (2026-12-08) | PASS (na login: MAP-01) |
 
 **auth.pixelpeak.test (2026-12-03, laptop):**
 ```
@@ -319,6 +334,8 @@ X-Content-Type-Options: nosniff
 X-Frame-Options: SAMEORIGIN
 X-Powered-By: authentik
 ```
+
+**admin en map (2026-12-08):** zie SEC-01 rij 6–7 voor de uitvoer. Zonder sessie stuurt Traefik (forward auth) door naar Authentik; na login tonen IAM-01 en MAP-01 dat de route bij de juiste backend uitkomt.
 
 Zie WEB-01 voor de volledige uitvoer van de join-route.
 

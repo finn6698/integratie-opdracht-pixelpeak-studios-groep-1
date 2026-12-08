@@ -202,8 +202,13 @@ Traefik antwoordde nu wel, maar met `504`: de route `join` wees naar `10.20.27.1
 - **Gedaan:** Authentik-server gestopt; admin en kaart via Traefik gaven `500` zonder inhoud, de join-pagina bleef `200`. Jellyfin-SSO faalde, break-glass `pp-breakglass` werkte; na herstart lukte SSO weer.
 - **Geleerd:** forward auth faalt veilig (fail closed): zonder outpost geen toegang, geen terugval naar open. Een screenshot van een Jellyfin-startpagina toont niet wie er ingelogd is; volgende keer de gebruiker (profielmenu) of het Authentik-event mee in beeld nemen.
 - **Links:** FAIL-01, JEL-05 · risicoregister R4
-  
-**Laag klaar?** ☐ … ☐ …
+
+#### 2026-12-08 – Finn – afronding week 10: open BLOCKED/DEELS-rijen
+- **Gedaan:** SEC-02 rij 3 (`t-player` geweigerd op admin, 17:52); SEC-01 rij 6–7 en PRX-01 (admin en kaart als gast via lab-entrypoint en tailnet: `302` naar Authentik); VPN-01 rij 4 gekoppeld aan JEL-01 rij 2 (SSO-login via Tailscale); PVE-01 meting 5 op de Proxmox-host (18:04).
+- **Geleerd:** de host gebruikt 12 van 14 GiB RAM terwijl de VM's samen 10,5 GB krijgen: Proxmox en de ZFS-cache nemen de rest. Zonder swap is 2,4 GiB beschikbaar de echte marge → geen ruimte om VM's te vergroten zonder het budget te herzien.
+- **Links:** SEC-01, SEC-02, PRX-01, VPN-01, PVE-01 · risicoregister R1
+
+**Laag klaar?** ☑ alle minimale tests van week 10 (IAM-01, IAM-02, IAM-05, MAP-01..03, FAIL-01) PASS ☑ geen BLOCKED- of DEELS-rijen meer in `acceptance-tests.md`
 
 ## Week 11 – Finale integratie
 

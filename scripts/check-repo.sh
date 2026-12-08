@@ -9,6 +9,13 @@ ok()   { printf '  \033[32mOK\033[0m   %s\n' "$1"; }
 bad()  { printf '  \033[31mFOUT\033[0m %s\n' "$1"; fail=1; }
 warn() { printf '  \033[33mLET OP\033[0m %s\n' "$1"; }
 
+echo "0. Git-status: geen half afgewerkte merge of conflictmarkeringen"
+if git rev-parse -q --verify MERGE_HEAD >/dev/null || [ -n "$(git ls-files -u)" ]; then
+  bad "merge nog bezig of onopgeloste conflicten (git status; afronden met git add + git commit, of git merge --abort)"
+fi
+markers=$(git grep -nE '^(<<<<<<<|>>>>>>>)( |$)' -- . ':!scripts/check-repo.sh')
+[ -z "$markers" ] && ok "geen conflictmarkeringen" || { bad "conflictmarkeringen gevonden:"; echo "$markers" | sed 's/^/     /' | cut -c1-160; }
+
 echo "1. Bewijslinks (../evidence/...) wijzen naar bestaande bestanden"
 missing=$(grep -rhoE '\.\./evidence/[A-Za-z0-9_./-]+\.(png|jpg)' docs --include='*.md' | sort -u |
   while read -r r; do [ -f "docs/${r#../}" ] || echo "     $r"; done)
