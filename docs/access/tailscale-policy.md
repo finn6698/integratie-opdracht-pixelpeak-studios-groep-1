@@ -27,7 +27,7 @@ Actuele policy uit de admin-console (HuJSON: commentaar en komma's na het laatst
 {
 	"groups": {
 		"group:it-admins":  ["<admin-delmar>", "<admin-finn>"],
-		"group:mc-players": ["<player-test>"],
+		"group:mc-players": ["<admin-delmar>"],   // sinds 2026-12-08 11:12; player-test offboarded om 11:34
 	},
 
 	"tagOwners": {
@@ -60,11 +60,12 @@ Actuele policy uit de admin-console (HuJSON: commentaar en komma's na het laatst
 	],
 
 	"tests": [
-		// Playtester: alleen Traefik en Minecraft (VPN-02, VPN-04)
+		// Playtester (offboarded 2026-12-08, IAM-06): alleen nog Traefik (VPN-04)
 		{
 			"src":    "<player-test>",
-			"accept": ["tag:edge:80", "tag:game:25565"],
+			"accept": ["tag:edge:80"],
 			"deny": [
+				"tag:game:25565",
 				"tag:edge:22", "tag:media:22", "tag:media:8096",
 				"tag:game:22", "tag:game:8081", "tag:media:9000",
 			],
@@ -87,11 +88,11 @@ Actuele policy uit de admin-console (HuJSON: commentaar en komma's na het laatst
 			"deny":   ["tag:game:25565", "tag:media:8096", "tag:game:8081"],
 			"proto":  "tcp",
 		},
-		// IT-admin Delmar: idem
+		// IT-admin Delmar: SSH + bewust ook speler (in group:mc-players sinds 2026-12-08)
 		{
 			"src":    "<admin-delmar>",
-			"accept": ["tag:edge:22", "tag:media:22", "tag:game:22", "tag:edge:80"],
-			"deny":   ["tag:game:25565", "tag:media:8096", "tag:game:8081"],
+			"accept": ["tag:edge:22", "tag:media:22", "tag:game:22", "tag:edge:80", "tag:game:25565"],
+			"deny":   ["tag:media:8096", "tag:game:8081"],
 			"proto":  "tcp",
 		},
 	],
@@ -103,7 +104,7 @@ Actuele policy uit de admin-console (HuJSON: commentaar en komma's na het laatst
 - `group:mc-players`: alleen TCP 25565 op `tag:game`.
 - `group:it-admins`: SSH naar de drie VM's en het recht om tags toe te kennen. Minecraft en de backendpoorten krijgen ze **niet** automatisch.
 - De owner zit bewust niet in `group:it-admins`.
-- Het `tests`-blok draait bij elke opslag. Een opgeslagen policy betekent dat alle tests slagen, ook dat de IT-admins niet in `group:mc-players` zitten.
+- Het `tests`-blok draait bij elke opslag. Een opgeslagen policy betekent dat alle tests slagen. Een IT-admin krijgt Minecraft alleen door een bewuste wijziging: in `group:mc-players` én zijn test aanpassen (zo gebeurd voor Delmar op 2026-12-08).
 - Nog niet getest: DNS op poort 53 via UDP (zie 3. Aanscherping).
 
 ## 3. Aanscherping (week 7)
@@ -119,8 +120,10 @@ Actuele policy uit de admin-console (HuJSON: commentaar en komma's na het laatst
 | Datum | Wijziging | Reden | Teruggedraaid |
 | --- | --- | --- | --- |
 | <datum> | eigen account tijdelijk in `group:mc-players` | testaccount heeft geen Minecraft-licentie; login-test (VPN-02, MC-01) met eigen account gedaan | ja, daarna uit de groep gehaald (te controleren in de admin-console) |
+| 2026-12-08 11:12 | `<admin-delmar>` in `group:mc-players`; zijn test: `tag:game:25565` van `deny` naar `accept` (door Delmar) | Delmar speelt mee als playtester; de policy weigerde dat bewust (IAM-06 bevinding A) | nee, blijvend (bewuste keuze) |
+| 2026-12-08 11:34 | `<player-test>` uit `group:mc-players`; zijn test: `tag:game:25565` van `accept` naar `deny` (door Finn) | offboarding-test IAM-06 | nee, bewust offboarded gelaten; terugzetten alleen als een latere test hem als speler nodig heeft |
 
-> Let op: zolang een IT-admin in `group:mc-players` zit, faalt zijn policy-test (`deny tag:game:25565`) en weigert Tailscale op te slaan. Noteer hoe dat tijdens deze wijziging is opgelost (test tijdelijk aangepast?) en dat de test daarna weer volledig staat.
+> Zolang een IT-admin in `group:mc-players` zit terwijl zijn test `deny tag:game:25565` bevat, weigert Tailscale op te slaan. Elke wijziging aan groepen vraagt dus ook een bewuste aanpassing van de test (zie de twee wijzigingen van 2026-12-08).
 
 ## 4. Testidentiteiten
 
@@ -295,7 +298,7 @@ Bijvoorbeeld een playtester die stopt, of een testaccount dat niet meer nodig is
 1. **Minecraft-netwerktoegang intrekken:** account verwijderen uit `group:mc-players` in Access controls → Save (de policy-`tests` moeten nog slagen).
 2. **Gebruiker verwijderen of schorsen:** admin-console → Users → ⋯ → Suspend (tijdelijk) of Remove (definitief).
 3. **Devices van die gebruiker verwijderen:** Machines → device → ⋯ → Remove.
-4. **Minecraft-whitelist:** `sudo docker exec mc mc-send-to-console whitelist remove <spelernaam>` op game01.
+4. **Minecraft-whitelist:** op game01 `sudo docker exec --user 1000 mc mc-send-to-console whitelist remove <spelernaam>` (en `kick`, en `deop` als hij operator was); resultaat staat in `sudo docker logs mc`. Haal de naam ook uit `MC_WHITELIST`/`MC_OPS` in `game01/.env`, anders zet een herstart hem terug.
 5. **Authentik:** groepen afnemen, account deactiveren, sessies verwijderen (zie `enrollment-lifecycle.md`).
 6. **Controle:** als die gebruiker `nc -vz -w3 100.111.224.124 25565` → time-out; `tailscale status` toont het device niet meer.
 7. **Loggen:** datum, wie en welke stappen in `process-log.md`; het Tailscale-auditlog (Logs → Configuration) bevestigt de wijziging.

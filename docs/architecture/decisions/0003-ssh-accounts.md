@@ -1,4 +1,4 @@
-# ADR 0003: SSH-accounts en sleutelbeheer
+# ADR-0003: SSH-accounts en sleutelbeheer
 
 - Status: voorgesteld
 - Datum: 2026-11-12

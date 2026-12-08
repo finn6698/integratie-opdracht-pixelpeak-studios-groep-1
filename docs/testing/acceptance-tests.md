@@ -22,17 +22,17 @@
 | DNS-01 | Jellyfin, kaart en Minecraft via Split DNS | PASS | 2026-11-17 |
 | PRX-01 | Traefik routeert Jellyfin, Authentik, admin, uitnodiging en kaart | DEELS (join + Jellyfin ok; auth, admin, map open) | 2026-11-19 |
 | PRX-02 | Jellyfin-poort 8096 niet rechtstreeks bereikbaar | PASS | 2026-11-19 |
-| PRX-03 | database-, uitnodigings-, kaartbackend en dashboard niet breed bereikbaar | DEELS (8082, 5432, 9000 ok; kaart 8081 lab en dashboard open) | 2026-12-03 |
+| PRX-03 | database-, uitnodigings-, kaartbackend en dashboard niet breed bereikbaar | PASS | 2026-12-08 |
 | WEB-01 | uitnodigingspagina zonder login, lokaal en via Tailscale | PASS | 2026-11-19 |
 | WEB-02 | uitnodigingspagina op media01, alleen edge01 bereikt de backend | PASS | 2026-11-19 |
 | JEL-01 | toegelaten gebruiker meldt aan via OIDC en speelt testbestand af | PASS | 2026-12-04 |
 | JEL-02 | playtester zonder mediagroep krijgt geen Jellyfin-toegang | PASS | 2026-12-04 |
 | JEL-03 | extra: Jellyfin-logout beëindigt de Authentik-sessie niet (bekend gedrag) | PASS (gedrag vastgelegd) | 2026-12-04 |
-| JEL-04 | extra: deactivatie blokkeert nieuwe login; bestaande Jellyfin-sessie blijft | DEELS (devices intrekken open) | 2026-12-04 |
+| JEL-04 | extra: deactivatie blokkeert nieuwe login; bestaande Jellyfin-sessie blijft | PASS (devices intrekken: zie IAM-06) | 2026-12-08 |
 | JEL-05 | extra: IdP-uitval: nieuwe login faalt, bestaande sessie werkt | DEELS (break-glass en SSO-herstel open) | 2026-12-04 |
 | JEL-06 | extra: audit-events in Authentik | PASS | 2026-12-04 |
 | IAM-01 | adminapp vereist IT-groep en TOTP | BLOCKED (week 10) | – |
-| IAM-02 | aangeleverde identity-header omzeilt forward auth niet | BLOCKED (week 10) | – |
+| IAM-02 | aangeleverde identity-header omzeilt forward auth niet | BLOCKED (week 10; voormeting 2026-12-08) | – |
 | IAM-03 | geldige uitnodiging maakt account in `pp-pending-players` | PASS (bevinding: type Internal) | 2026-12-03 |
 | IAM-04 | ongeldige, verlopen of hergebruikte uitnodiging geweigerd | PASS | 2026-12-03 |
 | IAM-05 | pending account krijgt geen rechten | DEELS (rij 1–4 PASS; rij 5 kaart/admin na week 10) | 2026-12-08 |
@@ -41,7 +41,7 @@
 | MAP-02 | aangemelde gebruiker zonder `pp-map-viewers` geweigerd | BLOCKED (week 10) | – |
 | MAP-03 | kaartbackend niet rechtstreeks bereikbaar, vertrouwt geen identity-header | DEELS (Tailscale-pad ok) | 2026-11-19 |
 | FAIL-01 | veilig gedrag bij IdP/outpost-uitval; join-pagina blijft werken | BLOCKED (week 10) | – |
-| MC-01 | toegelaten, gewhiteliste playtester kan joinen | PASS | 2026-11-19 |
+| MC-01 | toegelaten, gewhiteliste playtester kan joinen | PASS | 2026-12-08 |
 | MC-02 | niet-toegelaten externe gebruiker bereikt Minecraft niet; RCON dicht | PASS | 2026-12-08 |
 
 ---
@@ -66,7 +66,7 @@ Name             Type     Status     Total (KiB)      Used (KiB) Available (KiB)
 local             dir     active        62652544          774784        61877760    1.24%
 local-zfs     zfspool     active        69469464         7591624        61877840   10.93%
 ```
-Bewijs meting 2: `../evidence/game01-docker-stats.png`
+Bewijs meting 1: `../evidence/PVE-01a.png`, `../evidence/PVE-01b.png`, `../evidence/PVE-01c.png` · meting 2: `../evidence/game01-docker-stats.png`
 
 **Interpretatie:** nulmeting met ruim voldoende RAM en schijf vrij. Meting 3 na week 9–10 vergelijkt met deze nulmeting.
 
@@ -94,6 +94,8 @@ f2bb2fb3a161   authentik-db       0.00%     80.83MiB / 512MiB   15.79%
 | 3 | 2026-11-12 | media01 | `nc -vz -w3 10.20.27.101 22` | time-out | `Connection timed out` | PASS |
 | 4 | 2026-11-16 | laptop Delmar (lab) | `curl -I --max-time 3 http://10.20.27.102:8082` | time-out | `curl: (28) Connection timed out after 3002 milliseconds` | PASS |
 | 5 | 2026-11-16 | media01 zelf | `curl -I http://10.20.27.102:8082` | 200 (controle: dienst draait) | `HTTP/1.1 200 OK` | PASS |
+
+Bewijs: `../evidence/SEC-01-nft-edge01.1.png`, `../evidence/SEC-01-nft-edge01.2.png`, `../evidence/SEC-01-nft-edge01.3.png`, `../evidence/SEC-01-nft-media01.png`, `../evidence/SEC-01-nft-game01.png` (regelsets), `../evidence/SEC-01-docker-prerouting1.png`, `../evidence/SEC-01-docker-prerouting2.png` (rij 4–5)
 
 **Interpretatie:** SSH-management is alleen bereikbaar vanaf `ADMIN_IPS` en via Tailscale voor `group:it-admins`; zelfs de VM's onderling niet. Een backendpoort is niet bereikbaar voor een gewone labclient, terwijl de dienst wel draait (rij 5).
 **Open:** guest zonder Authentik-account op `admin.` en `map.` → week 10.
@@ -128,6 +130,8 @@ Bewijs rij 1: `../evidence/vpn-04-playtester-ssh.png`
 | Actie | Verwacht | Werkelijk | Status |
 | --- | --- | --- | --- |
 | `ssh -i ~/.ssh/id_ed25519_pixelpeak ppadmin@100.103.158.2` | login lukt | `ppadmin@media01:~$` | PASS |
+
+Bewijs: `../evidence/MGT-01-sshd-T-edge01.png`, `../evidence/MGT-01-sshd-T-media01.png`, `../evidence/MGT-01-sshd-T-game01.png` (precondities), `../evidence/MGT-01-edge01.png`, `../evidence/MGT-01-media01.png`, `../evidence/MGT-01-game01.png` (lab), `../evidence/MGT-01-ts-media.png`, `../evidence/vpn-04-admin-ssh.png` (Tailscale)
 
 ---
 
@@ -187,7 +191,7 @@ $ tailscale switch --list
 $ nc -vz -w3 100.111.224.124 25565
 Ncat: TIMEOUT.
 ```
-Bewijs: `../evidence/vpn-03-nc-game25565.png`
+Bewijs: `../evidence/vpn-03-nc-game25565.png`; extra: `../evidence/vpn-03-media-blocked.png` (ook media01 zelf bereikt game01:25565 niet via Tailscale)
 
 **Interpretatie:** de server draait en is bereikbaar voor de playtester (VPN-02), maar de Tailscale-ACL laat de media-user niet door (deny by omission).
 
@@ -339,6 +343,7 @@ Zie WEB-01 voor de volledige uitvoer van de join-route.
 | 2b | 2026-12-03 | Authentik 9000 | `nc -vz -w3 10.20.27.102 9000` vanaf laptop | time-out | `Ncat: TIMEOUT.` | PASS |
 | 2c | 2026-12-03 | Authentik-worker zonder docker.sock | `sudo docker inspect authentik-worker --format '{{json .Mounts}}'` op media01 | geen docker.sock | `[]` | PASS |
 | 3 | 2026-11-19 | kaartbackend 8081 (lab) | `nc -vz -w3 10.20.27.103 8081` vanaf laptop | time-out | `Ncat: TIMEOUT.` | PASS |
+| 1c | 2026-12-08 | adminapp 8083 (draait sinds 2026-12-08) | `curl -s --max-time 3 http://10.20.27.102:8083; echo "exit=$?"` en idem op `100.103.158.2` vanaf laptop; controle vanaf edge01 | laptop: time-out; edge01: antwoord | laptop: `exit=28` (lab en tailnet); edge01: `PixelPeak adminapp` | PASS |
 | 4 | 2026-11-19 | Traefik-dashboard | `curl -sI --max-time 3 http://10.20.27.101:8080/` en `nc -vz -w3 10.20.27.101 8080` vanaf laptop | geen verbinding / time-out | `Ncat: TIMEOUT.` | PASS |
 
 ```
@@ -359,6 +364,7 @@ $ sudo docker inspect authentik-worker --format '{{json .Mounts}}'
 $ nc -vz -w3 10.20.27.102 9000
 Ncat: TIMEOUT.
 ```
+Bewijs: `../evidence/prx-03-media-backends.png` (rij 1b), `../evidence/prx-03-traefik-8080.png` (rij 4)
 
 ---
 
@@ -457,7 +463,7 @@ Bewijs: `../evidence/sso-logout-authentik-session-active.png`
 | 2 | Authentik → Directory → Users → Test Media → *Active* uit | account inactief | account inactief | PASS |
 | 3 | nieuwe SSO-login met het juiste wachtwoord | geweigerd | `Invalid password` | PASS |
 | 4 | bestaande Jellyfin-sessie | blijft werken | video speelt door | PASS (verwacht gedrag) |
-| 5 | Jellyfin Dashboard → Devices: device van `t-media` intrekken | sessie weg | niet uitgevoerd | open |
+| 5 | Jellyfin Dashboard → Devices: device intrekken | sessie weg | uitgevoerd in IAM-06 met `kandidaat1` (2026-12-08): devices verwijderd 11:30–11:31, open tabblad herladen om 11:37 → loginscherm | PASS (zie IAM-06 fase 3–4) |
 | 6 | `t-media` weer op *Active* | login lukt weer | *Active: Yes*, laatste login 12:25 | PASS |
 
 Bewijs: `../evidence/deactivation-t-media-inactive.png`, `../evidence/deactivation-login-rejected-session-persists.png`, `../evidence/deactivation-t-media-active-again.png`
@@ -482,7 +488,7 @@ Bewijs: `../evidence/deactivation-t-media-inactive.png`, `../evidence/deactivati
 | 5 | `docker compose start server worker` | beide gestart | `Started`; na 9–10 s `health: starting` | PASS |
 | 6 | SSO-login na herstel | lukt weer | – | open |
 
-Bewijs: `../evidence/idp-outage-compose-ps-stopped.png`, `../evidence/idp-outage-sso-fails-session-works.png`
+Bewijs: `../evidence/idp-outage-compose-ps.png`, `../evidence/idp-outage-sso-fails-session-works.png`
 
 **Interpretatie:** bij uitval van Authentik faalt een nieuwe login (geen omweg via een andere route) terwijl bestaande Jellyfin-sessies doorlopen. Authentik is een single point of failure (risicoregister). `FAIL-01` (week 10) test hetzelfde voor adminapp en kaart.
 
@@ -515,6 +521,8 @@ Bewijs: `../evidence/audit-events.png`
 | 2b | 2026-11-19 | `edge01` (lab) | `curl -sI http://10.20.27.103:8081/` | `200 OK` (`map`-container op `game01` met `index.html`) | `HTTP/1.1 200 OK` (`nginx/1.28.3`, `Content-Length: 1209`) | PASS |
 | 3 | – | laptop | spoofing-curl met `X-authentik-*` op `map.pixelpeak.test` | 302 naar Authentik | – | BLOCKED (week 10) |
 
+Bewijs rij 2b: `../evidence/map-03-game8081.png`
+
 ---
 
 ## MC-01 – Toegelaten en gewhiteliste playtester kan joinen
@@ -529,8 +537,11 @@ Bewijs: `../evidence/audit-events.png`
 | 3 | 2026-11-19 | gewhiteliste speler | joinen via Minecraft-client | binnen | lukt | PASS |
 | 4 | 2026-11-19 | game01 | `docker compose down` + `up -d` | wereld en whitelist behouden | volume `mc-data` behouden, start foutloos | PASS |
 | 5 | 2026-11-19 | game01 | `docker stats --no-stream` | binnen limiet (1,5 CPU, 2,5 GiB) | CPU ±12 %, RAM ±1,42 GiB | PASS |
+| 6 | 2026-12-08 | `DelmarRamcic` (whitelist, **geen** operator) | joinen via Minecraft-client | binnen | lukt (±12:25), na `deop` en `MC_OPS` leeg | PASS |
 
 Bewijs: `../evidence/mc-01-lab-nc.png`, `../evidence/vpn-02-mc-access.png`, `../evidence/mc-persistence.png`, `../evidence/game01-docker-stats.png`
+
+**Opmerking rij 3:** de speler was op dat moment operator (`MC_OPS`). Operators omzeilen de whitelist, dus rij 3 bewees de whitelist nog niet. Rij 6 herhaalt de join zonder operatorrechten (zie IAM-06 bevinding B en MC-02 rij 3).
 
 ---
 
@@ -556,14 +567,16 @@ Opmerking: `mc-send-to-console` moet met `--user 1000` draaien; een commando dat
 **Interpretatie:** netwerk (Tailscale-ACL) en applicatie (RCON uit) weigeren elk apart. Rij 3 toont nog de whitelist als tweede, applicatiespecifieke controle.
 
 **Aanvulling 2026-12-08:** een eerste poging (12:14) slaagde ondanks `white-list=true`, omdat `DelmarRamcic` operator was (ops omzeilen de whitelist). Na `deop` en `MC_OPS` leeg in `.env` weigert de whitelist hem wel. Daarmee zijn er nu twee onafhankelijke lagen: Tailscale-ACL (rij 1) en whitelist (rij 3).
-Bewijs: `../evidence/IAM-06_D4-1_not-whitelisted_1219.png`, `../evidence/IAM-06_D4-1_mc-log-not-whitelisted_1223.png`, `../evidence/IAM-06_fix_deop-ops-leeg_1218.png`
+Bewijs: `../evidence/iam-06/IAM-06_D4-1_not-whitelisted_1219.png`, `../evidence/iam-06/IAM-06_D4-1_mc-log-not-whitelisted_1223.png`, `../evidence/iam-06/IAM-06_fix_deop-ops-leeg_1218.png`
 
 
 ## Configuratiecontroles (zonder test-ID)
 
 | Datum | Controle | Resultaat |
 | --- | --- | --- |
-| 2026-11-17 | Tailscale admin-console → Machines | edge01, game01, media01 verbonden met `tag:edge`, `tag:game`, `tag:media`; `Expiry disabled`; geen subnetroutes of exit nodes (zie ADR-0003) |
+| 2026-11-17 | Tailscale admin-console → Machines | edge01, game01, media01 verbonden met `tag:edge`, `tag:game`, `tag:media`; `Expiry disabled`; geen subnetroutes of exit nodes (zie ADR-0004) |
+
+Bewijs: `../evidence/VPN-04-machines.png`
 | 2026-11-12 | `sudo sshd -T` op de drie VM's | `permitrootlogin no`, `passwordauthentication no`, `kbdinteractiveauthentication no`, `allowgroups sshadmins` |
 | 2026-11-19 | Policy aangescherpt; alle VPN- en MC-tests opnieuw gedraaid | resultaten opgenomen in de tabellen hierboven (datum 2026-11-19) |
 
@@ -579,6 +592,19 @@ Bewijs: `../evidence/IAM-06_D4-1_not-whitelisted_1219.png`, `../evidence/IAM-06_
 | 3 | 2026-11-19 | `edge01` | `join`-backend hersteld naar `:8082` (`git pull --rebase`) en `curl -sI -H "Host: join.pixelpeak.test" http://10.20.27.101/` | `200 OK` | `HTTP/1.1 200 OK` (`Etag: "6afefe02-eab"`, `nginx/1.30.6`) | PASS |
 
 Bewijs: `../evidence/prx-504-gateway-timeout.png`
+
+## IAM-02 – Aangeleverde identity-header omzeilt forward auth niet
+
+**Voormeting 2026-12-08 (edge01 → adminapp rechtstreeks, zonder Traefik):**
+```
+$ curl -s -H "X-authentik-username: akadmin" http://10.20.27.102:8083
+PixelPeak adminapp
+Gebruiker: akadmin
+Groepen:
+```
+**Interpretatie:** de adminapp neemt een vervalste identiteitsheader blind over. Dat is alleen aanvaardbaar zolang (1) uitsluitend edge01 de backend bereikt (PRX-03 rij 1c: laptop via lab en tailnet `exit=28`) en (2) Traefik inkomende `X-authentik-*`-headers van clients verwijdert vóór forward auth. Punt 2 wordt in week 10 getest met dezelfde header via `http://admin.pixelpeak.test` (verwacht: doorverwezen naar Authentik, nooit "Gebruiker: akadmin").
+
+---
 
 ## IAM-03 – Geldige, tijdsgebonden uitnodiging maakt een account in pp-pending-players
 
@@ -659,16 +685,17 @@ Invitation used · Anonymous user · 2026-12-03 13:34:22 · 100.75.153.112
 | 1 | `kandidaat1` (External, enkel `pp-pending-players`): Authentik-portaal + Check access op app Jellyfin | geen toegang tot apps | portaal: "Interface can only be accessed by internal users" (10:34); Check access Jellyfin → Passing **No** (10:40) | PASS (2026-12-08) |
 | 2 | ingelogd `http://auth.pixelpeak.test/if/admin/` openen | geen toegang tot beheer | doorgestuurd naar `/if/user/#/library` | PASS |
 | 3 | Minecraft via Tailscale | geen netwerktoegang | `kandidaat1` heeft geen tailnet-account en zit niet in `group:mc-players`; zie VPN-03 voor de ACL-weigering | PASS (argument) |
-| 4 | Jellyfin via SSO als `kandidaat1` | Authentik weigert | "Permission denied – Request has been denied" (10:41); authorize-URL toont `response_type=code` + `code_challenge` (PKCE) | PASS (2026-12-08) || 5 | `map.pixelpeak.test`, `admin.pixelpeak.test` | geweigerd | – | BLOCKED (week 10) |
+| 4 | Jellyfin via SSO als `kandidaat1` | Authentik weigert | "Permission denied – Request has been denied" (10:41); authorize-URL toont `response_type=code` + `code_challenge` (PKCE) | PASS (2026-12-08) |
+| 5 | `map.pixelpeak.test`, `admin.pixelpeak.test` | geweigerd | – | BLOCKED (week 10) |
 
 **Bewijs:**
 - `../evidence/iam-05-dashboard.png`
 - `../evidence/iam-05-admin-redirect.png`
 
 - **Hertest 2026-12-08 (rij 1 en 4):** `kandidaat1` is sinds 2026-12-08 een **External**-gebruiker (bevinding IAM-03 opgelost). External-gebruikers krijgen geen Authentik-gebruikersportaal, dus de app-lijst bestaat voor hen niet; de toegang tot Jellyfin is daarom aangetoond met *Applications → Jellyfin → Check access*.
-Bewijs: `../evidence/IAM-06_D1-1_check-access-jellyfin-voor_1040.png`, `../evidence/IAM-06_F1-2_jellyfin-sso-pending-geweigerd_1041.png`
+Bewijs: `../evidence/iam-06/IAM-06_D1-1_check-access-jellyfin-voor_1040.png`, `../evidence/iam-06/IAM-06_F1-2_jellyfin-sso-pending-geweigerd_1041.png`
 
-**Opmerking rij 1:** op het moment van de test bestonden er nog geen applicaties in Authentik. "No Applications available" bewijst dus nog niet dat `kandidaat1` geweigerd wordt voor een bestaande app. Herhalen na het aanmaken van de Jellyfin-applicatie.
+**Opmerking rij 1:** op 2026-12-03 bestonden er nog geen applicaties in Authentik, dus "No Applications available" bewees toen nog niets. Rij 1 is daarom op 2026-12-08 herhaald met de Jellyfin-applicatie (zie hertest hierboven).
 
 **Opmerking rij 2:** een eerste poging gaf "Not Found" door een foutieve URL (`/next=/if/admin/` als pad). Die poging telt niet; de hertest met de correcte URL staat hierboven.
 
@@ -746,14 +773,14 @@ Bewijs: `../evidence/IAM-06_D1-1_check-access-jellyfin-voor_1040.png`, `../evide
 - Authentik verraadt niet dat een account gedeactiveerd is ("Invalid password") → geen user-enumeratie; de auditlog registreert de poging wel.
 - Niet apart getest: of een lopende Jellyfin-sessie een Authentik-deactivatie alléén overleeft (devices werden vóór de hertest verwijderd).
 
-### Bewijs (`../evidence/`)
+### Bewijs (`../evidence/iam-06/`)
 | Stap | Bestand |
 | --- | --- |
-| precondities | `IAM-06_F0-1_tailscale-switch-list_1014.png`, `IAM-06_D0-1_user-write-stage-external_1016.png`, `IAM-06_D0-2_kandidaat1-external_1019.png` |
+| precondities | `IAM-06_F0-1_tailscale-switch-list_1014.png`, `IAM-06_F0-2_whitelist-list-geen-output_1018.png` (geen terminaloutput: antwoord staat in de log, zie F4-5), `IAM-06_D0-1_user-write-stage-external_1016.png`, `IAM-06_D0-2_kandidaat1-external_1019.png` |
 | fase 1 | `IAM-06_D1-1_check-access-jellyfin-voor_1040.png`, `IAM-06_F1-2_jellyfin-sso-pending-geweigerd_1041.png`, `IAM-06_F1-3_nc-player-test-ok_1050.png` |
 | fase 2 | `IAM-06_D2-1_kandidaat1-groep-media-users_1044.png`, `IAM-06_D2-1b_check-access-jellyfin-na_1045.png`, `IAM-06_F2-3_jellyfin-kandidaat1-ok_1057.png`, `IAM-06_D2-2_minecraft-join-ok.png`, `IAM-06_F2-5_mc-log-joined_1116.png`, `IAM-06_D2-3_authentik-events-goedkeuring_1124.png` |
 | fase 3 | `IAM-06_F3-1_whitelist-remove-kick_1125.png`, `IAM-06_D3-1_kandidaat1-inactive_1125.png`, `IAM-06_D3-2_kandidaat1-groepen-leeg_1126.png`, `IAM-06_D3-4_jellyfin-devices-voor_1130.png`, `IAM-06_D3-4_jellyfin-devices-na_1131.png`, `IAM-06_D3-5_jellyfin-user-disabled_1134.png`, `IAM-06_F3-2_tailscale-policy-update_1134.png` |
-| fase 4 | `IAM-06_F4-1_jellyfin-sessie-weg_1137.png`, `IAM-06_F4-2_sso-login-inactive-geweigerd_1143.png`, `IAM-06_F4-3_nc-player-test-timeout_1146.png`, `IAM-06_D4-2_authentik-events-offboarding_1151.png`, `IAM-06_F4-5_mc-log-since3h_1210.png`, `IAM-06_D4-1_not-whitelisted_1219.png`, `IAM-06_D4-1_mc-log-not-whitelisted_1223.png` |
+| fase 4 | `IAM-06_F4-1_jellyfin-sessie-weg_1137.png`, `IAM-06_F4-2_sso-login-inactive-geweigerd_1143.png`, `IAM-06_F4-3_nc-player-test-timeout_1146.png`, `IAM-06_D4-2_authentik-events-offboarding_1151.png`, `IAM-06_F4-5_mc-log-leeg-since15m_1154.png` (lege grep: venster te klein), `IAM-06_F4-5_mc-log-since3h_1210.png`, `IAM-06_D4-1_not-whitelisted_1219.png`, `IAM-06_D4-1_mc-log-not-whitelisted_1223.png` |
 | bevindingen | `IAM-06_bevinding_minecraft-timeout-acl.png`, `IAM-06_bevinding_acl-oorzaak-policy-diff_1112.png`, `IAM-06_fix_deop-ops-leeg_1218.png`, `IAM-06_fix_ops-leeg-na-herstart_1222.png`, `IAM-06_afwijking_app-authorized-kandidaat1_1038.png` |
 
 E-mailadressen zijn vervangen door pseudoniemen; `state`/`code_challenge` zijn zwartgemaakt.

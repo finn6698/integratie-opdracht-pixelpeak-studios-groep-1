@@ -102,20 +102,36 @@ Een HTTP-antwoord van Traefik (502 of 504, want de join-pagina draaide nog niet)
 1. Hangt het vóór of na de TCP-verbinding? → vóór (`Trying...`): Traefik zelf antwoordt niet.
 2. Draait Traefik op edge01? → `sudo docker compose ps traefik` gaf:
    ```
-   yaml: construct errors: line 12: mapping key "services" already defined at
+   yaml: construct errors: line 12: mapping key "services" already defined at ...
+   ```
+   → Compose kon het bestand niet lezen, dus Traefik draaide niet.
+
+**Oorzaak 1**
+In `edge01/compose.yml` stond de sleutel `services:` twee keer (CoreDNS en Traefik in aparte blokken). YAML staat dat niet toe.
+
+**Oplossing 1**
+Beide diensten onder één `services:` gezet, gecontroleerd met `sudo docker compose config > /dev/null`, daarna `sudo docker compose up -d`.
+
+**Daarna: 504 Gateway Timeout**
+Traefik antwoordde nu wel, maar met `504`: de route `join` wees naar `10.20.27.102:8082`, waar de join-pagina nog niet draaide. Dat was het verwachte gedrag (de keten werkt tot Traefik). Na het starten van de join-container op media01 gaf dezelfde `curl` `200 OK` (zie WEB-01; bewijs `docs/evidence/prx-504-gateway-timeout.png`).
+
+**Geleerd**
+- Eerst bepalen waar in de keten het misloopt (TCP-verbinding of HTTP-antwoord) en pas dan wijzigen.
+- Altijd `docker compose config` vóór `up`: een YAML-fout geeft anders geen duidelijke melding.
+- Een 504 is een nuttig signaal: de proxy werkt, de backend niet.
 
 **Laag klaar?** ☐ … ☐ …
 
 ## Week 9 – Centrale identiteit
 
 #### 2026-12-03 – Finn – Authentik installeren (week 9, stap 1–6)
-- **Gedaan:** Authentik 2026.8.5 met PostgreSQL 16 op media01 via Compose (zonder Redis, zonder docker.sock in de worker, database op intern netwerk). Traefik-route `auth.pixelpeak.test`. Initiële setup, embedded outpost, vijf groepen en testgebruikers aangemaakt. ADR-0005 geschreven.
+- **Gedaan:** Authentik 2026.8.5 met PostgreSQL 16 op media01 via Compose (zonder Redis, zonder docker.sock in de worker, database op intern netwerk). Traefik-route `auth.pixelpeak.test`. Initiële setup, embedded outpost, vijf groepen en testgebruikers aangemaakt. ADR-0006 geschreven.
 - **Misliep / geleerd:**
   1. `/if/flow/initial-setup/` gaf "Request has been denied": in 2026.8 start de setup via de hoofd-URL.
   2. `docker stats` toonde de server op 77 % van zijn limiet (786 MiB / 1 GiB) in rust → limiet verhoogd naar 1536m om OOM-herstarts te vermijden.
   3. Bij die wijziging een typfout (`1436m`); opgemerkt doordat `docker stats` 1.402GiB toonde in plaats van 1.5GiB, en met `grep mem_limit` bevestigd.
 - **Volgende keer:** enrollmentflow + uitnodigingen (A, stap 7–8), daarna Jellyfin-OIDC (stap 10–13).
-- **Links:** commits `<hash>` · ADR-0005 · tests PRX-01, PRX-03, PVE-01
+- **Links:** ADR-0006 · tests PRX-01, PRX-03, PVE-01
 
 #### 2026-12-03 – Finn – Enrollmenttests (IAM-03, IAM-04, IAM-05)
 - **Gedaan:** registratie met single-use uitnodiging (`kandidaat1` → `pp-pending-players`), vier weigeringsvarianten (hergebruik, verlopen, geen token, gewijzigd token), pending account zonder beheertoegang. Testuitnodigingen achteraf verwijderd.
@@ -126,6 +142,16 @@ Een HTTP-antwoord van Traefik (502 of 504, want de join-pagina draaide nog niet)
   4. "No Applications available" bewijst pas iets als er applicaties bestaan → IAM-05 rij 1 herhalen na Jellyfin-OIDC.
 - **Volgende keer:** user write stage op External zetten (afspreken met Delmar, die de flow `pp-enrollment` bouwde op 2026-12-03 tussen 13:00 en 13:30); Jellyfin-OIDC (stap 10–13).
 - **Links:** tests IAM-03, IAM-04, IAM-05
+
+#### 2026-12-03 – Finn – Jellyfin-OIDC (week 9, stap 10–13)
+- **Gedaan:** Authentik-applicatie `Jellyfin` (slug `jellyfin`) met OAuth2/OpenID-provider (Confidential, strikte redirect-URI `http://jellyfin.pixelpeak.test/sso/OID/redirect/authentik`, scopes openid/profile/email) en binding op `pp-media-users`. SSO-plugin geïnstalleerd (K0lin 5.0.0.0, ADR-0007), provider `authentik` met rol `pp-media-users`, Scheme Override `http`. Loginknop "Log in met PixelPeak SSO" via de login disclaimer. Plugin-repository daarna verwijderd (geen automatische updates).
+- **Misliep / geleerd:**
+  1. De oorspronkelijke plugin (9p4) is gearchiveerd; er zijn meerdere forks. Keuze vastgelegd in ADR-0007 (goedkeuring docent nog te noteren).
+  2. Discovery-test vanuit de container gaf eerst de HTML-404-pagina van Authentik: tikfout in de slug (`jellyfinn`). Een 404 in HTML betekent dat de route tot Authentik werkt maar het pad niet klopt → OpenID Configuration URL kopiëren in plaats van typen.
+  3. Eerste `grep` op "Loaded plugin" kwam te vroeg (container nog aan het herstarten); de logs staan in UTC.
+  4. Een IT-admin zonder `pp-media-users` wordt door Authentik geweigerd voor Jellyfin: admin van het platform ≠ toegang tot elke dienst.
+- **Volgende keer:** cross-test door Delmar (JEL-01..06), daarna IAM-06.
+- **Links:** ADR-0007 · tests JEL-01, JEL-02, IAM-05
 
 #### 2026-12-08 – Finn + Delmar – IAM-06 goedkeuring en offboarding
 - **Gedaan:** volledige levenscyclus van `kandidaat1` (pending → `pp-media-users` → gedeactiveerd) in Authentik en Jellyfin; netwerktoegang van player-test ingetrokken in Tailscale; whitelist-weigering aangetoond (MC-02 rij 3). Taakverdeling: Delmar beheer (Authentik/Jellyfin) + speler, Finn kandidaat + netwerk (Tailscale/whitelist) + bewijs.
@@ -143,11 +169,14 @@ Een HTTP-antwoord van Traefik (502 of 504, want de join-pagina draaide nog niet)
 
 ## Week 10 – Identity-aware toegang
 
-#### JJJJ-MM-DD – naam – onderwerp
-- **Gedaan:**
+#### 2026-12-08 – Finn – stap 1: adminapp
+- **Gedaan:** nginx-adminapp op media01 (`10.20.27.102:8083`, read-only, 64 MB, netwerk `apps`); config in `media01/adminapp/default.conf`. De nftables-regel voor backends bevatte 8083 al (alleen edge01).
+- **Getest:** edge01 bereikt de app; laptop via lab en tailnet niet (`exit=28`, PRX-03 rij 1c); een vervalste `X-authentik-username` wordt rechtstreeks getoond (voormeting IAM-02).
 - **Misliep / geleerd:**
-- **Volgende keer:**
-- **Links:** commit … · issue #… · test …
+  1. `curl -s` toont bij een time-out niets → altijd `echo "exit=$?"` toevoegen als bewijs (28 = time-out, 7 = geweigerd).
+  2. Een app die identiteit uit headers leest, is alleen veilig als enkel de proxy erbij kan én de proxy die headers van clients wegfiltert (`strip-identity`).
+- **Volgende keer:** stap 3–6 (proxy providers, bindings, outpost, TOTP).
+- **Links:** PRX-03, IAM-02 · `docs/operations/installation-runbook.md` (adminapp)
 
 **Laag klaar?** ☐ … ☐ …
 
@@ -166,7 +195,13 @@ Een HTTP-antwoord van Traefik (502 of 504, want de join-pagina draaide nog niet)
 
 | ADR | Beslissing | Week |
 | --- | --- | --- |
-| ADR-0001 | | |
+| ADR-0001 | basistooling en werkwijze (Git + review, Debian 13, Docker Compose, nftables) | 1 |
+| ADR-0002 | securityzones logisch afdwingen (nftables, ACL, Authentik) in plaats van VLAN's | 3 |
+| ADR-0003 | SSH-accounts en sleutelbeheer | 4 |
+| ADR-0004 | geen subnetrouter: elke VM een eigen getagde Tailscale-node | 5 |
+| ADR-0005 | Traefik in host-netwerkmodus met file provider | 8 |
+| ADR-0006 | Authentik afgeslankt (geen Redis, geen docker.sock, interne database) | 9 |
+| ADR-0007 | Jellyfin SSO-plugin: K0lin-fork 5.0.0.0 | 9 |
 
 ## Gebruikte bronnen
 

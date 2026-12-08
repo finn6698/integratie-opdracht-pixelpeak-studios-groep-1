@@ -64,7 +64,7 @@ Zo vertalen de zones zich:
 - − Meer enforcement points betekent meer kans op een configuratiefout; negatieve tests
   zijn daarom verplicht na elke wijziging.
 - − Een fout in nftables (bv. Docker die INPUT-regels omzeilt) maakt een backend meteen
-  bereikbaar voor het hele lab. Zie ADR over nftables + Docker.
+  bereikbaar voor het hele lab. Daarom staat de backendfilter in een eigen `prerouting`-chain (prioriteit -150, vóór Docker-DNAT) en worden poorten aan één IP gebonden; zie `docs/access/reverse-proxy.md` en SEC-01.
 
 ## Verificatie
 `SEC-01`, `SEC-02`, `PRX-02`, `PRX-03`, `WEB-02`, `MAP-03`, `VPN-03`, `VPN-04`, `MC-02`

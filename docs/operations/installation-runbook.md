@@ -67,7 +67,6 @@ Er is **geen** `--advertise-routes` en **geen** `--advertise-exit-node` gebruikt
 | SHA-256 | `<uit sha256sum>` |
 | Gedownload op | 2026-11-19, door Finn |
 | In Git | **nee**: mediabestanden staan alleen op media01 (`*.mp4` in `.gitignore`) |
-|
 
 
 ## media01 – Jellyfin
@@ -121,8 +120,36 @@ In de browser: testbestand afspelen → Playback info → **Direct playing**.
 ### Bekend probleem
 Eerste afspeeltest transcodeerde ("video's bitrate exceeds the limit"): Jellyfin zag de client als extern. Opgelost met de LAN networks hierboven (zie process-log, 2026-11-19, en JEL-01 rij 1a/1b).
 
-### Week 9 (volgt)
-SSO-plugin, OIDC-koppeling met Authentik, rol `pp-media-users`.
+### SSO met Authentik (week 9)
+**Authentik (als IT-admin):** Applications → Create with provider
+| Veld | Waarde |
+| --- | --- |
+| Application / slug | `Jellyfin` / `jellyfin` |
+| Provider | OAuth2/OpenID, Confidential, flow `default-provider-authorization-implicit-consent` |
+| Redirect URI (strict) | `http://jellyfin.pixelpeak.test/sso/OID/redirect/authentik` |
+| Scopes | `openid`, `profile`, `email` |
+| Binding | groep `pp-media-users` |
+| Client secret | alleen in de wachtwoordmanager |
+
+**Controle vanuit de container (media01):**
+```bash
+sudo docker exec jellyfin getent hosts auth.pixelpeak.test     # 10.20.27.101 (extra_hosts)
+sudo docker exec jellyfin curl -s http://auth.pixelpeak.test/application/o/jellyfin/.well-known/openid-configuration | head -c 200
+# → JSON met "issuer": "http://auth.pixelpeak.test/application/o/jellyfin/"  (HTML = 404 → slug fout)
+```
+
+**Plugin (Jellyfin als `pp-breakglass`):** SSO-Auth **5.0.0.0** van de K0lin-fork (ADR-0007).
+1. Dashboard → Plugins → Manage Repositories → `https://raw.githubusercontent.com/k0lin/jellyfin-plugin-sso/manifest-release/manifest.json`
+2. SSO-Auth installeren → `sudo docker compose restart jellyfin` → `sudo docker logs jellyfin 2>&1 | grep -i "Loaded plugin: SSO-Auth"`
+3. Repository daarna weer verwijderen (vaste versie, geen automatische updates).
+4. Provider: naam `authentik`, OID endpoint `http://auth.pixelpeak.test/application/o/jellyfin/`, client ID/secret, Enabled, Enable Authorization by Plugin, alle mappen (of `Films`), Roles `pp-media-users`, Admin Roles leeg, Role Claim `groups`, Scheme Override `http`.
+5. Dashboard → General → Branding → Login disclaimer:
+   ```html
+   <form action="/sso/OID/start/authentik">
+     <button class="raised block emby-button button-submit">Log in met PixelPeak SSO</button>
+   </form>
+   ```
+Break-glass: `pp-breakglass` logt in via het gewone formulier (niet de SSO-knop) en werkt ook als Authentik uitvalt (JEL-05).
 
 ## media01 – Authentik
 
@@ -137,7 +164,7 @@ SSO-plugin, OIDC-koppeling met Authentik, rol `pp-media-users`.
 | Netwerken | `authentik` (server, worker); `authentik-db` (`internal: true`: postgresql, server, worker) |
 | Limieten | server 1536m, worker 768m, postgresql 512m |
 | Publieke URL | `http://auth.pixelpeak.test` (Traefik-router `authentik`) |
-| Afwijkingen van de officiële compose | zie ADR-0005 |
+| Afwijkingen van de officiële compose | zie ADR-0006 |
 
 ### Secrets
 In `media01/.env` (chmod 600, niet in Git):
@@ -205,3 +232,24 @@ sudo docker stats --no-stream
 curl -sI http://auth.pixelpeak.test/          # 302 → /flows/-/default/authentication/
 nc -vz -w3 10.20.27.102 9000                  # time-out
 ```
+
+## media01 – Adminapp (week 10)
+
+| Gegeven | Waarde |
+| --- | --- |
+| Wat | statische nginx-pagina die `X-authentik-username` en `X-authentik-groups` toont; geen eigen login |
+| Bestanden | `media01/adminapp/default.conf`, service `adminapp` in `media01/compose.yml` |
+| Image | `nginx:1.30.6-alpine`, `read_only` + tmpfs, `mem_limit: 64m`, netwerk `apps` |
+| Poort | `10.20.27.102:8083` – alleen bereikbaar vanaf edge01 (nftables-chain `backends`) |
+| Publieke URL | `http://admin.pixelpeak.test` (forward auth + `pp-it-admins` + TOTP, week 10 stap 3–8) |
+
+```bash
+cd ~/pixelpeak && git pull && cd media01
+sudo docker compose config > /dev/null && sudo docker compose up -d adminapp
+sudo ss -tlnp | grep 8083                      # 10.20.27.102:8083, niet 0.0.0.0
+# vanaf edge01
+curl -s http://10.20.27.102:8083               # PixelPeak adminapp
+# vanaf laptop
+curl -s --max-time 3 http://10.20.27.102:8083; echo "exit=$?"   # exit=28
+```
+**Waarschuwing:** de app gelooft elke `X-authentik-*`-header. Poort 8083 nooit openzetten voor andere bronnen; Traefik moet client-headers met die namen verwijderen (`strip-identity`, IAM-02).

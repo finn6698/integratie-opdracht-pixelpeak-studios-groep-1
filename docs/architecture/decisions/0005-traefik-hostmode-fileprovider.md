@@ -64,4 +64,4 @@ zijn routes vandaan haalt (Docker-labels of bestanden).
 ## Bronnen
 - Opdrachttekst §5.3, §6.5
 - Traefik v3-documentatie: entrypoints, file provider, API & dashboard
-- ADR-0003 (geen subnetrouter): verklaart het Tailscale-adres 100.66.30.11
+- ADR-0004 (geen subnetrouter): verklaart het Tailscale-adres 100.66.30.11

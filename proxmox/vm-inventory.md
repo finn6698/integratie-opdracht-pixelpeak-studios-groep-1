@@ -15,7 +15,7 @@ _Laatst bijgewerkt: 2026-12-08 (week 10, na adminapp)_
 | 102 | media01 | Jellyfin, Authentik, join-pagina, adminapp | 10.20.27.102/16 | 100.103.158.2 | `tag:media` | 2 | 5632 MB | 28 GB | … |
 | 103 | game01 | Minecraft + wereldkaart | 10.20.27.103/16 | 100.111.224.124 | `tag:game` | 2 | 3584 MB | 12 GB | … |
  
-Tailscale: elke VM is een eigen node met tag, `Expiry disabled`, geen subnetroutes en geen exit node (ADR-0003).
+Tailscale: elke VM is een eigen node met tag, `Expiry disabled`, geen subnetroutes en geen exit node (ADR-0004).
  
 ## IP-conflictcontrole
 - 2026-11-11: 10.20.27.3 antwoordde met MAC bc:24:11:44:31:15 (niet van ons) → niet gebruikt.
@@ -40,15 +40,16 @@ Tailscale: elke VM is een eigen node met tag, `Expiry disabled`, geen subnetrout
 | authentik-db | `postgres:16-alpine` | `authentik-db` (`internal: true`) | – (geen hostpoort) | 512 MB |
  
 Som van de geheugenlimieten op media01: 4480 MB van 5632 MB → ±1,1 GB over voor host, Docker en Tailscale.
-Geen container krijgt `docker.sock` (ADR-0005).
+Geen container krijgt `docker.sock` (ADR-0006).
  
 ### game01 (`game01/compose.yml`)
-| Container | Image | Gepubliceerd | Limiet |
-| --- | --- | --- | --- |
-| mc (service `minecraft`) | `itzg/minecraft-server:2026.10.1-java21` (MC 1.21.11) | `<adres>:25565` | `<invullen>` |
-| kaart | `<image>` | `10.20.27.103:8081` | `<invullen>` |
+| Container | Image | Netwerk | Gepubliceerd | Limiet |
+| --- | --- | --- | --- | --- |
+| mc (service `minecraft`) | `itzg/minecraft-server:2026.10.1-java21` (MC 1.21.11, vanilla) | **host** | luistert rechtstreeks op de host, TCP 25565 (geen Docker-DNAT → via de `input`-chain van nftables) | 2560 MB, 1,5 CPU (Java-heap 2G) |
+| map (service `map`) | `nginx:1.28-alpine` (nginx/1.28.3) | bridge | `10.20.27.103:8081` → 80 | 256 MB |
+| renderer (profiel `render`) | nog te kiezen (na goedkeuring docent) | – | – (eenmalige job, wereld read-only) | 1 GB, 1 CPU |
  
-RCON (25575) is niet gepubliceerd (MC-02 rij 2: `Connection refused`). Whitelist aan (`ENABLE_WHITELIST`, `ENFORCE_WHITELIST`); `MC_OPS` leeg (geen operators, zie IAM-06 bevinding B).
+RCON staat uit (`ENABLE_RCON: "false"`; MC-02 rij 2: `Connection refused` op 25575). Max. 5 spelers, `ONLINE_MODE` aan. Whitelist aan (`ENABLE_WHITELIST`, `ENFORCE_WHITELIST`); `MC_OPS` leeg (geen operators, zie IAM-06 bevinding B).
  
 ## Listeners week 2 – vóór installatie (`sudo ss -tulpn`)
  
@@ -95,8 +96,8 @@ wie SSH mag bereiken, wordt beperkt door nftables (`ADMIN_IPS`, `tailscale0`) en
 | edge01 | 80 | tcp | 10.20.27.101, 100.66.30.11 | traefik | lab en tailnet; ACL: `autogroup:member` → `tag:edge:80` |
 | edge01 | 8080 | tcp | 127.0.0.1 | traefik | alleen lokaal (SSH-tunnel) |
 | media01 | 8082, 8083, 8096, 9000 | tcp | 10.20.27.102 | docker-proxy | **alleen edge01** (`10.20.27.101`): `iifname { "ens18", "tailscale0" } tcp dport { 8082, 8083, 8096, 9000 } ip saddr != 10.20.27.101 drop` (prerouting, vóór Docker-DNAT) |
-| game01 | 25565 | tcp | `<invullen>` | docker-proxy | ACL: `group:mc-players` → `tag:game:25565`; whitelist als tweede laag |
-| game01 | 8081 | tcp | 10.20.27.103 | docker-proxy | alleen edge01 (Traefik → kaart) `<regel controleren>` |
+| game01 | 25565 | tcp | alle adressen (host-netwerk; te bevestigen met `ss -tlnp`) | java (container `mc`) | lab: nftables `input`; tailnet: ACL `group:mc-players` → `tag:game:25565`; whitelist als tweede laag |
+| game01 | 8081 | tcp | 10.20.27.103 | docker-proxy | **alleen edge01**: `iifname { "ens18", "tailscale0" } tcp dport 8081 ip saddr != $EDGE_IP drop` (prerouting) |
  
 Controles:
 - media01 2026-12-08: `ss -tlnp | grep 8083` → `10.20.27.102:8083` (niet `0.0.0.0`); laptop via lab en tailnet → `exit=28` (time-out); edge01 → antwoord.
@@ -105,5 +106,7 @@ Controles:
 ## Resourcegebruik
 | Datum | VM | Meting | Resultaat |
 | --- | --- | --- | --- |
-| `<datum>` | media01 | `docker stats --no-stream` (PVE-01) | Authentik-server op 77 % van de limiet → limiet verhoogd naar 1536 MB (typfout 1436m gecorrigeerd) |
-| `<datum>` | media01 | PVE-01 meting 4 na limietfix | `<nog uit te voeren>` |
+| 2026-11-12 | Proxmox | PVE-01 meting 1 (3 VM's, geen diensten) | RAM 8,37 / 14,5 GiB (58 %), CPU ±4 % |
+| 2026-11-19 | game01 | PVE-01 meting 2 (`docker stats`) | `mc` binnen limiet 2,5 GiB |
+| 2026-12-03 | media01 | PVE-01 meting 3 (`docker stats --no-stream`) | Authentik-server op 77 % van de limiet → limiet verhoogd naar 1536 MB (typfout 1436m gecorrigeerd) |
+| – | media01 | PVE-01 meting 4 na limietfix | nog uit te voeren |

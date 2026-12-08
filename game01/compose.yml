@@ -8,7 +8,7 @@ services:
     stop_grace_period: 60s
     network_mode: "host"             # luistert rechtstreeks op de host: 25565 loopt via de INPUT-chain van nftables
     environment:
-      EULA: "TRUE"                   # expliciete aanvaarding, zie ADR-0004
+      EULA: "TRUE"                   # expliciete aanvaarding van de Minecraft-EULA
       TYPE: VANILLA
       VERSION: "1.21.11"             # laatste 1.21-release (Java 21); 26.x vraagt Java 25
       MEMORY: 2G
@@ -28,7 +28,7 @@ services:
     cpus: 1.5
 
   map:
-    image: nginx:1.28-alpine         # gepinde tag; controleer op Docker Hub dat ze bestaat
+    image: nginx:1.28-alpine         # gepinde tag (draait als nginx/1.28.3, zie MAP-03 rij 2b)
     container_name: map
     restart: unless-stopped
     ports:

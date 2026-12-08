@@ -54,11 +54,12 @@ Volledig schema en trust boundaries: [docs/architecture/overview.md](docs/archit
 
 | Map / bestand | Inhoud |
 | --- | --- |
-| `docs/architecture/` | overzicht, resourcebudget, beslissingen (ADR's) |
+| `docs/architecture/` | overzicht, resourcebudget, trust boundaries, beslissingen (ADR's) |
 | `docs/network/` | IP-plan, zones en toegangsregelmatrix |
 | `docs/access/` | Tailscale-policy, reverse proxy, identity-matrix, enrollment-lifecycle |
 | `docs/operations/` | installatierunbook, incidentrapport |
-| `docs/testing/` | acceptatietests, risicoregister |
+| `docs/testing/` | acceptatietests, risicoregister, testplannen |
+| `docs/evidence/` | geredigeerde screenshots per test |
 | `docs/process-log.md` | procesdossier: hoe de oplossing stap voor stap ontstond |
 | `proxmox/` | VM-inventaris en netwerkplan |
 | `edge01/`, `media01/`, `game01/` | Compose-bestanden en configuratie per VM |
@@ -70,13 +71,16 @@ Volledig schema en trust boundaries: [docs/architecture/overview.md](docs/archit
 Per VM (voorbeeld media01):
 
 ```bash
-git clone <repo-url> ~/pixelpeak
+# eenmalig: read-only deploy key (Host github-pixelpeak in ~/.ssh/config); op de VM's wordt nooit gecommit
+git clone git@github-pixelpeak:finn6698/integratie-opdracht-pixelpeak-studios-groep-1.git ~/pixelpeak
 cd ~/pixelpeak/media01
 cp ../.env.example .env      # alleen de media01-variabelen invullen
 chmod 600 .env
-docker compose up -d
-docker compose ps
+sudo docker compose config > /dev/null && sudo docker compose up -d
+sudo docker compose ps
 ```
+
+Wijzigingen gebeuren altijd op een laptop (commit + push); op de VM: `git pull`, `docker compose config`, `docker compose up -d`.
 
 Volledige installatie vanaf een lege VM: [docs/operations/installation-runbook.md](docs/operations/installation-runbook.md)
 
