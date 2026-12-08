@@ -11,7 +11,7 @@
 
 | ID | Minimale test (opdracht) | Status | Laatst getest |
 | --- | --- | --- | --- |
-| PVE-01 | VM's samen binnen CPU-, RAM- en diskbudget | DEELS (meting na alle diensten open) | 2026-11-19 |
+| PVE-01 | VM's samen binnen CPU-, RAM- en diskbudget | DEELS (containers binnen limieten; Proxmox-totaal met alle diensten nog te meten) | 2026-12-08 |
 | SEC-01 | Guest bereikt geen interne of managementzone | PASS (netwerk); webdeel na week 9 | 2026-11-16 |
 | SEC-02 | Staff of playtester bereikt geen beheerinterface | PASS | 2026-12-08 |
 | MGT-01 | IT-beheerder bereikt de VM via SSH | PASS | 2026-11-17 |
@@ -35,7 +35,7 @@
 | IAM-02 | aangeleverde identity-header omzeilt forward auth niet | PASS | 2026-12-08 |
 | IAM-03 | geldige uitnodiging maakt account in `pp-pending-players` | PASS (bevinding: type Internal) | 2026-12-03 |
 | IAM-04 | ongeldige, verlopen of hergebruikte uitnodiging geweigerd | PASS | 2026-12-03 |
-| IAM-05 | pending account krijgt geen rechten | DEELS (rij 1–4 PASS; rij 5: kaart PASS, admin nog te tonen) | 2026-12-08 |
+| IAM-05 | pending account krijgt geen rechten | PASS | 2026-12-08 |
 | IAM-06 | goedkeuring en offboarding wijzigen alleen bedoelde rechten | PASS (3 bevindingen, opgelost) | 2026-12-08 |
 | MAP-01 | `pp-map-viewers` ziet de kaart via Traefik | PASS (bevindingen A en B) | 2026-12-08 |
 | MAP-02 | aangemelde gebruiker zonder `pp-map-viewers` geweigerd | PASS | 2026-12-08 |
@@ -53,7 +53,7 @@
 | 1 | 2026-11-12 11:20 | 3 VM's aan, nog geen diensten | RAM 8,37 / 14,5 GiB (58 %), CPU ±4 %, root-FS 4,7 G / 64 G, local-zfs 7,2 / 66,3 GiB | PASS |
 | 2 | 2026-11-19 | Minecraft-container op game01 actief | `mc`: CPU ±12 %, RAM ±1,42 GiB van limiet 2,5 GiB | PASS |
 | 3 | 2026-12-03 | media01: Authentik + PostgreSQL + Jellyfin + join actief, in rust (Minecraft-sessie liep op game01) | server 786 MiB / 1 GiB (77 %), worker 306 MiB / 768 MiB (40 %), db 81 MiB / 512 MiB (16 %), jellyfin 280 MiB / 1,5 GiB (18 %), join 9 MiB / 64 MiB (14 %) | PASS, maar server-limiet te krap → verhoogd naar 1536m |
-| 4 | 2026-12-03 | na verhoging limiet server | server `... / 1.5GiB` (in te vullen na 5 min draaien) | in te vullen |
+| 4 | 2026-12-08 17:43 | media01 met alle diensten (Jellyfin, Authentik server/worker/db, join, adminapp), in rust | server 470 MiB / 1,5 GiB (30,6 %), worker 279 MiB / 768 MiB (36,3 %), db 107 MiB / 512 MiB (20,9 %), jellyfin 314 MiB / 1,5 GiB (20,5 %), join 8,7 MiB / 64 MiB (13,6 %), adminapp 3,5 MiB / 64 MiB (5,5 %); samen ±1,18 GiB van 4,38 GiB aan limieten | PASS (server ruim onder de nieuwe limiet) |
 
 **Ruwe uitvoer meting 1**
 ```
@@ -781,11 +781,15 @@ In alle screenshots is de token-waarde in de adresbalk zwartgemaakt. Variant a i
 | 2 | ingelogd `http://auth.pixelpeak.test/if/admin/` openen | geen toegang tot beheer | doorgestuurd naar `/if/user/#/library` | PASS |
 | 3 | Minecraft via Tailscale | geen netwerktoegang | `kandidaat1` heeft geen tailnet-account en zit niet in `group:mc-players`; zie VPN-03 voor de ACL-weigering | PASS (argument) |
 | 4 | Jellyfin via SSO als `kandidaat1` | Authentik weigert | "Permission denied – Request has been denied" (10:41); authorize-URL toont `response_type=code` + `code_challenge` (PKCE) | PASS (2026-12-08) |
-| 5 | `map.pixelpeak.test` en `admin.pixelpeak.test` als pending gebruiker (`t-pending`, `pp-pending-players`) | geweigerd | kaart: "Permission denied" (2026-12-08 17:13); admin: <nog te tonen> | DEELS |
+| 5 | `map.pixelpeak.test` en `admin.pixelpeak.test` als pending gebruiker (`t-pending`, `pp-pending-players`) | geweigerd | kaart: "Permission denied" (2026-12-08 17:13); admin: "Permission denied", `redirect_uri` = `admin.pixelpeak.test` (2026-12-08 17:47) | PASS (2026-12-08) |
 
 **Bewijs:**
 - `../evidence/iam-05-dashboard.png`
 - `../evidence/iam-05-admin-redirect.png`
+- `../evidence/week10/map-02-t-pending-denied_1713.png` (rij 5, kaart)
+- `../evidence/week10/iam-05-t-pending-admin-denied_1747.png` (rij 5, admin)
+
+Opmerking: deze twee screenshots dateren van 2026-12-03 (rij 1 en 2), toen er nog geen applicaties bestonden.
 
 Opmerking: deze twee screenshots dateren van 2026-12-03 (rij 1 en 2), toen er nog geen applicaties bestonden.
 

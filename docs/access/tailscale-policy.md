@@ -119,7 +119,7 @@ Actuele policy uit de admin-console (HuJSON: commentaar en komma's na het laatst
 
 | Datum | Wijziging | Reden | Teruggedraaid |
 | --- | --- | --- | --- |
-| <datum> | eigen account tijdelijk in `group:mc-players` | testaccount heeft geen Minecraft-licentie; login-test (VPN-02, MC-01) met eigen account gedaan | ja, daarna uit de groep gehaald (te controleren in de admin-console) |
+| rond 2026-11-19 (exacte datum niet meer te achterhalen) | eigen account tijdelijk in `group:mc-players` | testaccount heeft geen Minecraft-licentie; login-test (VPN-02, MC-01) met eigen account gedaan | ja; op 2026-12-08 bleek Delmars account niet in `group:mc-players` te zitten (IAM-06 bevinding A), dus de wijziging was teruggedraaid |
 | 2026-12-08 11:12 | `<admin-delmar>` in `group:mc-players`; zijn test: `tag:game:25565` van `deny` naar `accept` (door Delmar) | Delmar speelt mee als playtester; de policy weigerde dat bewust (IAM-06 bevinding A) | nee, blijvend (bewuste keuze) |
 | 2026-12-08 11:34 | `<player-test>` uit `group:mc-players`; zijn test: `tag:game:25565` van `accept` naar `deny` (door Finn) | offboarding-test IAM-06 | nee, bewust offboarded gelaten; terugzetten alleen als een latere test hem als speler nodig heeft |
 

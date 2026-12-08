@@ -109,4 +109,4 @@ Controles:
 | 2026-11-12 | Proxmox | PVE-01 meting 1 (3 VM's, geen diensten) | RAM 8,37 / 14,5 GiB (58 %), CPU ±4 % |
 | 2026-11-19 | game01 | PVE-01 meting 2 (`docker stats`) | `mc` binnen limiet 2,5 GiB |
 | 2026-12-03 | media01 | PVE-01 meting 3 (`docker stats --no-stream`) | Authentik-server op 77 % van de limiet → limiet verhoogd naar 1536 MB (typfout 1436m gecorrigeerd) |
-| – | media01 | PVE-01 meting 4 na limietfix | nog uit te voeren |
+| 2026-12-08 | media01 | PVE-01 meting 4 (alle diensten, in rust) | server 470 MiB / 1,5 GiB (30,6 %); alle containers samen ±1,18 GiB |
