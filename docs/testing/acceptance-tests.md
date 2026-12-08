@@ -413,6 +413,7 @@ X-Frame-Options: SAMEORIGIN
 | 2 | 2026-12-04 | `t-media` via Authentik | `jellyfin.pixelpeak.test` → "Log in met PixelPeak SSO" → inloggen → afspelen | Authorization Code flow, afspelen lukt | authorize-request met `response_type=code`, `code_challenge_method=S256`, `scope=openid profile` en `redirect_uri=http://jellyfin.pixelpeak.test/sso/OID/redirect/authentik`; redirect terug naar Jellyfin met `code` en `state` (200 OK); "The Brementown Musicians (1935)" speelt af | PASS |
 
 Bewijs: `../evidence/jel-01-transcoding.png`, `../evidence/jel-01-direct-play.png`
+(De screenshot van rij 1b is op 2026-12-08 17:39 opnieuw gemaakt via SSO, omdat het origineel van 2026-11-19 niet bewaard was; de instellingen zijn sindsdien ongewijzigd: Play method **Direct playing**.)
 Bewijs rij 2 (geredigeerd): `../evidence/jel-01-authorize-request.png`, `../evidence/jel-01-redirect-code.png`
 
 **Interpretatie:** via Traefik zag Jellyfin de client als externe gebruiker en paste de internet-bitratelimiet toe. Met Traefik als known proxy (10.20.27.101) leest Jellyfin het echte client-IP uit `X-Forwarded-For`; met lab en Tailscale als LAN-netwerken valt dat binnen het lokale netwerk en speelt het bestand direct.
@@ -466,7 +467,8 @@ Bewijs: `../evidence/sso-logout-authentik-session-active.png`
 | 5 | Jellyfin Dashboard → Devices: device intrekken | sessie weg | uitgevoerd in IAM-06 met `kandidaat1` (2026-12-08): devices verwijderd 11:30–11:31, open tabblad herladen om 11:37 → loginscherm | PASS (zie IAM-06 fase 3–4) |
 | 6 | `t-media` weer op *Active* | login lukt weer | *Active: Yes*, laatste login 12:25 | PASS |
 
-Bewijs: `../evidence/deactivation-t-media-inactive.png`, `../evidence/deactivation-login-rejected-session-persists.png`, `../evidence/deactivation-t-media-active-again.png`
+Bewijs: `../evidence/deactivation-login-rejected-session-persists.png` (rij 3 en 4: geweigerde login naast de doorlopende video)
+De screenshots van rij 2 (account inactief) en rij 6 (weer actief) zijn niet bewaard. Dezelfde stappen (deactiveren, login geweigerd, sessie intrekken) zijn op 2026-12-08 wel met screenshots vastgelegd in IAM-06: `../evidence/iam-06/IAM-06_D3-1_kandidaat1-inactive_1125.png`, `../evidence/iam-06/IAM-06_F4-2_sso-login-inactive-geweigerd_1143.png`.
 
 **Interpretatie:**
 - Authentik toont voor een gedeactiveerde gebruiker dezelfde melding als bij een fout wachtwoord. Dat is bewust zo, zodat niemand kan afleiden of een account bestaat of actief is.
