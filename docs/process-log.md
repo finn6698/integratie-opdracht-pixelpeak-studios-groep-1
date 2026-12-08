@@ -23,71 +23,100 @@
 
 ## Week 2 – VM- en netwerkbasis
 
-#### JJJJ-MM-DD – naam – onderwerp
-- **Gedaan:**
+#### 2026-11-12 – Delmar Ramcic – vaste IP's, adresblok en nulmeting
+- **Gedaan:** Statische adressen ingesteld op de drie VM's (`10.20.27.101–103/16`, gateway `10.20.0.1`, VirtIO `ens18` op `vmbr0`) uit het blok `10.20.27.100–109` dat de docent op 2026-11-12 toewees. Vóór elk adres `ping` vanaf Proxmox en `ip neigh` (MAC vergeleken). `ip-plan.md`, `network-plan.md` en `vm-inventory.md` aangemaakt. Listeners genoteerd met `sudo ss -tulpn` (alleen SSH; op game01 ook de DHCP-clientsockets). PVE-01 meting 1 (nulmeting): RAM 8,37 / 14,5 GiB (58 %), CPU ±4 %, local-zfs 7,2 / 66,3 GiB.
 - **Misliep / geleerd:**
-- **Volgende keer:**
-- **Links:** commit … · issue #… · test …
+  1. `10.20.27.3` antwoordde met een MAC die niet van ons was (`bc:24:11:44:31:15`) en is niet gebruikt. Een adres altijd eerst controleren op conflict, daarna pas toekennen.
+  2. Na de Debian-installatie stond er nog een DHCP-blok in `/etc/network/interfaces`: de VM had daardoor **twee** adressen (statisch én DHCP-lease). Opgelost door het blok te verwijderen, `dhcpcd` te stoppen, het DHCP-adres te verwijderen met `ip addr del` en te herstarten. Controle: `ip -4 addr show ens18` toont één adres en `ss -tulpn` toont geen `dhcpcd` meer.
+- **Volgende keer:** securityzones uitwerken (ADR, toegangsmatrix), daarna SSH en nftables per VM.
+- **Links:** `docs/network/ip-plan.md` · `proxmox/network-plan.md` · `proxmox/vm-inventory.md` · test PVE-01 (meting 1)
 
-**Laag klaar?** ☐ … ☐ …
+**Laag klaar?** ☑ drie VM's met één vast adres uit het groepsblok ☑ conflictcontrole gedaan ☑ listeners en nulmeting vastgelegd
 
 ## Week 3 – Securityarchitectuur
 
-#### JJJJ-MM-DD – naam – onderwerp
-- **Gedaan:**
+#### 2026-11-12 – Delmar Ramcic – securityzones logisch afdwingen (ADR-0002)
+- **Gedaan:** De zones (Staff, IT, Media services, Game, Management, Guest, DMZ/edge) uitgewerkt als **logische** zones met enforcement points op meerdere plaatsen: nftables per VM, Docker-netwerken, Tailscale-policy, Traefik, Authentik en de applicatie zelf (ADR-0002). Toegangsregelmatrix `zones-access-matrix.md` (F01–F18, elke regel met enforcement point en test-ID) en trust-boundarydiagram met grenzen a–e (`trust-boundaries.md` en `.png`).
 - **Misliep / geleerd:**
-- **Volgende keer:**
-- **Links:** commit … · issue #… · test …
+  1. De opdracht verbiedt extra bridges en VLAN's en schrijft het /16-masker voor (§5.2). Een router-VM of kleinere subnetten vielen dus af: segmenteren kan alleen met identiteit en filtering op meerdere plaatsen.
+  2. Alleen Tailscale-ACL's zijn onvoldoende, want lokale labclients komen niet via Tailscale binnen.
+  3. Meer enforcement points betekent meer kans op een configuratiefout. Daarom krijgt elke regel een test-ID en zijn negatieve tests verplicht na elke wijziging.
+- **Volgende keer:** SSH-hardening en nftables op de drie VM's, daarna testen (SEC-01, MGT-01).
+- **Links:** ADR-0002 · `docs/network/zones-access-matrix.md` · `docs/architecture/trust-boundaries.md` · tests SEC-01, SEC-02, MGT-01
 
-**Laag klaar?** ☐ … ☐ …
+**Laag klaar?** ☑ zones en enforcement points vastgelegd (ADR-0002) ☑ toegangsmatrix met test-ID's ☑ trust boundaries getekend
 
 ## Week 4 – Beheer en baselinebeveiliging
 
-#### JJJJ-MM-DD – naam – onderwerp
-- **Gedaan:**
+#### 2026-11-12 – Delmar Ramcic – SSH-hardening, nftables-baseline en eerste negatieve tests
+- **Gedaan:** SSH op de drie VM's alleen met sleutel: `PermitRootLogin no`, `PasswordAuthentication no`, `KbdInteractiveAuthentication no` en `AllowGroups sshadmins` (`scripts/10-pixelpeak.conf`, gecontroleerd met `sudo sshd -T`). Eén beheeraccount `ppadmin` met een eigen sleutel per teamlid (ADR-0003). Per VM een nftables-tabel `inet pp_fw` met `policy drop`: SSH alleen vanaf `ADMIN_IPS` (10.21.2.100) en via `tailscale0`, plus `udp/41641` voor Tailscale. Getest: MGT-01 via het lab (met sleutel lukt; zonder sleutel en als root `Permission denied (publickey)`) en SEC-01 rij 1–3 (SSH tussen de VM's onderling: time-out).
 - **Misliep / geleerd:**
-- **Volgende keer:**
-- **Links:** commit … · issue #… · test …
+  1. Eén gedeeld beheeraccount is eenvoudig te beheren, maar geeft geen audit per persoon: in de logs staat altijd `ppadmin` en wie handelt is alleen af te leiden uit de sleutel (ADR-0003, bewust aanvaard voor een klein team).
+  2. Het nftables-bestand begint met `table` en `delete table inet pp_fw`, zodat herladen geen dubbele regels geeft.
+- **Volgende keer:** Docker-poorten en de firewall samen testen (SEC-01 rij 4–5), daarna Tailscale installeren.
+- **Links:** ADR-0003 · `scripts/10-pixelpeak.conf` · `edge01/nftables.conf`, `media01/nftables.conf`, `game01/nftables.conf` · tests MGT-01, SEC-01 (rij 1–3)
 
-**Laag klaar?** ☐ … ☐ …
+#### 2026-11-16 – Delmar Ramcic – Docker omzeilt de input-chain (backendfilter in prerouting)
+- **Gedaan:** Backendpoorten gefilterd met een eigen chain `backends` (`type filter hook prerouting priority -150`): media01 poorten 8096, 9000, 8082 en 8083, game01 poort 8081. Alleen `EDGE_IP` (10.20.27.101) komt erdoor. Poorten worden altijd aan het labadres van de VM gebonden (`docs/access/reverse-proxy.md`) en PostgreSQL krijgt geen `ports:`-regel. Getest: laptop → `10.20.27.102:8082` time-out, op media01 zelf `200 OK` (SEC-01 rij 4–5). Listeners week 4 vergeleken met week 2: alleen SSH, geen nieuwe luisteraars na de Docker-installatie; `dhcpcd` op game01 is weg.
+- **Misliep / geleerd:**
+  1. Docker publiceert poorten via DNAT en omzeilt daarmee de `input`-chain: regels in `input` beschermen een gepubliceerde poort niet. Oplossing: filter in `prerouting` met prioriteit -150 (vóór Docker-DNAT) én binding aan één IP. Twee lagen: valt er één uit, dan houdt de andere stand (risicoregister R3).
+  2. Test altijd twee kanten: dicht vanaf de laptop én open (`200`) vanaf de bron die wél mag. Anders weet je niet of de dienst draait (SEC-01 rij 5).
+- **Volgende keer:** Tailscale op de drie VM's, met tags en een policy met deny by omission.
+- **Links:** ADR-0002 · `docs/access/reverse-proxy.md` · risicoregister R3 · tests SEC-01 (rij 4–5) · bewijs `SEC-01-docker-prerouting1.png`, `SEC-01-docker-prerouting2.png`, `SEC-01-nft-*.png`
+
+**Laag klaar?** ☑ SSH alleen met sleutel en groep (MGT-01) ☑ nftables `policy drop` op alle drie de VM's ☑ backends alleen via edge01 (SEC-01) ☑ na Docker geen onverwachte listeners (`vm-inventory.md`)
 
 ## Week 5 – VPN-baseline
 
-#### JJJJ-MM-DD – naam – onderwerp
-- **Gedaan:**
+#### 2026-11-17 – Delmar Ramcic – Tailscale op de drie VM's, policy en Split DNS
+- **Gedaan:** Tailscale op edge01, media01 en game01 via het installatiescript. Per VM een eigen one-off auth key (1 dag geldig, niet ephemeral, met de tag van de VM), ingevoerd met `read -rs` en daarna `unset`. Drie eigen nodes met `tag:edge`, `tag:media` en `tag:game`, `Expiry disabled`, geen subnetroutes en geen exit nodes (vastgelegd in ADR-0004, 2026-11-19). Policy zonder standaardregel "allow all": `autogroup:member` → `tag:edge:53,80`, `group:mc-players` → `tag:game:25565`, `group:it-admins` → SSH op de drie VM's, met policy-`tests` per identiteit. Testidentiteiten `media-test` en `player-test` naast de beheerders (`tailscale switch`). CoreDNS 1.14.7 op edge01, gebonden op `10.20.27.101` en `100.66.30.11`, met Split DNS voor `pixelpeak.test`. Tests op 2026-11-17: MGT-01 via Tailscale (Finn), DNS-01 rij 1–6, VPN-03 rij 1, VPN-04 rij 1, 5 en 6.
 - **Misliep / geleerd:**
-- **Volgende keer:**
-- **Links:** commit … · issue #… · test …
+  1. VPN-01 rij 1 gaf `Connection refused` omdat Traefik nog niet draaide. "Refused" betekent dat het pad open is (er luistert alleen nog niets), een time-out betekent dat er gefilterd wordt.
+  2. Dezelfde naam geeft per ingang een ander adres (lab `10.20.27.101`, tailnet `100.66.30.11`). Tailnet-clients hoeven niets in te stellen; een labclient moet `resolvectl domain <interface> ~pixelpeak.test` instellen (DNS-01 rij 4–6).
+  3. Getagde nodes hebben geen key-expiry. Daarom per VM een eigen kortlevende auth key en de key nooit bewaren.
+- **Volgende keer:** Minecraft op game01 met whitelist (week 6), daarna de VPN-securityanalyse.
+- **Links:** ADR-0004 · `docs/access/tailscale-policy.md` · `edge01/dns/` · tests MGT-01 (Tailscale), DNS-01, VPN-03, VPN-04
 
-**Laag klaar?** ☐ … ☐ …
+**Laag klaar?** ☑ drie getagde nodes zonder subnetrouter ☑ policy met deny by omission en policy-tests ☑ Split DNS via lab en tailnet (DNS-01)
 
 ## Week 6 – Directe game access
 
-#### JJJJ-MM-DD – naam – onderwerp
-- **Gedaan:**
+#### 2026-11-19 – Delmar Ramcic – Minecraft op game01
+- **Gedaan:** Minecraft-server (`itzg/minecraft-server:2026.10.1-java21`, vanilla 1.21.11) in `game01/compose.yml` met `network_mode: host`, zodat poort 25565 via de `input`-chain van nftables loopt en niet via Docker-DNAT. `online-mode` aan, whitelist én `ENFORCE_WHITELIST` aan, RCON uit, maximaal 5 spelers, heap 2 GB, containerlimiet 2,5 GiB en 1,5 CPU, wereld in het volume `mc-data`. Spelernamen komen uit `.env` (`MC_WHITELIST`), niet uit Git. Tests: MC-01 rij 1–5 (lab, Tailscale, join, `down` en `up -d` behoudt wereld en whitelist, `docker stats`: CPU ±12 %, RAM ±1,42 GiB), MC-02 rij 1–2 (media-test time-out, RCON 25575 `Connection refused`) en VPN-02 (playtester bereikt 25565).
 - **Misliep / geleerd:**
-- **Volgende keer:**
-- **Links:** commit … · issue #… · test …
+  1. Versie 1.21.11 gekozen omdat 26.x Java 25 vraagt.
+  2. In dit image staat RCON standaard **aan**. Daarom expliciet `ENABLE_RCON: "false"`, en MC-02 rij 2 test het.
+  3. `mc-send-to-console` moet met `--user 1000` draaien. Een commando dat binnenkomt terwijl de server nog opstart, geeft `An unexpected error occurred`.
+  4. Het testaccount heeft geen Minecraft-licentie. De echte join-test is met een eigen account gedaan dat tijdelijk in `group:mc-players` zat (zie het wijzigingslog in `tailscale-policy.md`).
+- **Volgende keer:** padmetingen en de zichtbaarheidstabel voor de VPN-securityanalyse.
+- **Links:** `game01/compose.yml` · `docs/access/tailscale-policy.md` (wijzigingslog) · tests MC-01, MC-02, VPN-02, PVE-01 (meting 2)
 
-**Laag klaar?** ☐ … ☐ …
+**Laag klaar?** ☑ directe toegang via het lab (MC-01 rij 1) en via Tailscale (VPN-02) ☑ whitelist en `online-mode` aan ☑ RCON dicht ☑ wereld blijft behouden na herstart
 
 ## Week 7 – VPN-securityanalyse
 
-#### JJJJ-MM-DD – naam – onderwerp
-- **Gedaan:**
+#### 2026-11-19 – Delmar Ramcic – padmetingen, zichtbaarheid en geen subnetrouter
+- **Gedaan:** Padmetingen op twee locaties vastgelegd in `tailscale-policy.md` §5: locatie 1 (Delmar, campus-wifi op 2026-11-17 en een ander netwerk op 2026-11-19) en locatie 2 (Finn, iPhone-hotspot met NetBird, 2026-11-19), met `tailscale status`, `tailscale ping` en `tailscale netcheck`. Verklaring van direct pad versus DERP, NAT-type en latency. Zichtbaarheidstabel (lokaal netwerk, ISP, NetBird, coördinatieserver, DERP, bestemmingsdienst, Authentik). Policy aangescherpt en alle VPN- en MC-tests opnieuw gedraaid (configuratiecontrole 2026-11-19). Keuze voor een eigen node per VM vastgelegd in ADR-0004.
 - **Misliep / geleerd:**
-- **Volgende keer:**
-- **Links:** commit … · issue #… · test …
+  1. Locatie 1 gaf alleen directe paden (18–20 ms), omdat het labadres rechtstreeks bereikbaar was. Daarom volgde een tweede meting op een mobiele hotspot: `MappingVariesByDestIP: true` (moeilijke NAT), eerst DERP (Parijs of Amsterdam, 53–184 ms) en daarna direct via het labadres dankzij NetBird.
+  2. Hypothese "de firewall op game01 blokkeert `udp/41641`" is verworpen: de regel staat er (teller 266 pakketten) en `tailscaled` luistert. De echte oorzaak was te weinig pings; na `tailscale ping -c 20` kwam het directe pad.
+  3. Op de hotspot lopen de "directe" paden over de labadressen via NetBird (Tailscale binnen NetBird), dus direct is nauwelijks sneller dan DERP. Zonder NetBird verwachten we alleen DERP; dat is nog te verifiëren.
+  4. Ook via DERP is het verkeer end-to-end versleuteld (WireGuard): een relay ziet alleen metadata.
+  5. Subnetrouter verworpen: de policy werkt per tag en poort, het bron-IP blijft zichtbaar en Minecraft hoeft niet via edge01 (ADR-0004).
+- **Volgende keer:** Traefik en de webdiensten via de reverse proxy (week 8).
+- **Links:** ADR-0004 · `docs/access/tailscale-policy.md` (§3, §5, §6) · tests VPN-01 tot en met VPN-04
 
-**Laag klaar?** ☐ … ☐ …
+**Laag klaar?** ☑ padmetingen op twee locaties met verklaring ☑ zichtbaarheidstabel ☑ geen subnetrouter (ADR-0004)
 
 ## Week 8 – Diensten via reverse proxy
 
-#### JJJJ-MM-DD – naam – onderwerp
-- **Gedaan:**
+#### 2026-11-19 – Delmar Ramcic – kaartbackend, backendfilter en foutpoort-oefening
+- **Gedaan:** Kaartcontainer op game01 (`nginx:1.28-alpine`, `10.20.27.103:8081`, map `world-map/output` read-only) met een `prerouting`-regel die poort 8081 alleen voor edge01 openlaat. De renderer voor de echte kaart wacht op goedkeuring van de docent. ADR-0005 (Traefik in host-netwerkmodus met file provider, zonder Docker-socket) samen met Finn geschreven. MAP-03 rij 1–2b: `player-test` via Tailscale en een laptop via het lab krijgen een time-out op 8081, edge01 krijgt `200 OK`. ERR-01 (foutpoort-oefening): `join`-backend in `routes.yml` tijdelijk op `:8999`, daarna `504 Gateway Timeout` (±30 s) met `ServiceURL` en `OriginStatus` in `access.log`, en hersteld via `git pull --rebase` naar `200 OK`.
 - **Misliep / geleerd:**
-- **Volgende keer:**
-- **Links:** commit … · issue #… · test …
+  1. Een `504` is een nuttig signaal: de proxy werkt en de backend niet. De accesslog toont per verzoek welke backend (`ServiceURL`) en hoe lang het duurde, dus daar begin je bij een fout.
+  2. Een configuratiewijziging op edge01 loopt altijd via commit en `git pull`, nooit rechtstreeks op de VM. Zo staat de herstelde situatie ook in Git.
+- **Volgende keer:** Authentik-enrollmentflow en uitnodigingen (week 9, stap 7–8).
+- **Links:** ADR-0005 · `game01/compose.yml` · `game01/nftables.conf` · tests MAP-03 (rij 1–2b), ERR-01, PRX-03 · bewijs `prx-504-gateway-timeout.png`, `map-03-game8081.png`
 
   #### 2026-11-19 – Finn – Traefik op edge01: time-out, daarna 504
 
@@ -120,7 +149,7 @@ Traefik antwoordde nu wel, maar met `504`: de route `join` wees naar `10.20.27.1
 - Altijd `docker compose config` vóór `up`: een YAML-fout geeft anders geen duidelijke melding.
 - Een 504 is een nuttig signaal: de proxy werkt, de backend niet.
 
-**Laag klaar?** ☐ … ☐ …
+**Laag klaar?** ☑ Traefik routeert join, Jellyfin en Authentik (PRX-01) ☑ backends alleen via edge01 (PRX-02, PRX-03, WEB-02, MAP-03) ☑ foutpad aangetoond en hersteld (ERR-01) ☑ Split DNS naar lab- en tailnet-entrypoint (DNS-01)
 
 ## Week 9 – Centrale identiteit
 
@@ -132,6 +161,14 @@ Traefik antwoordde nu wel, maar met `504`: de route `join` wees naar `10.20.27.1
   3. Bij die wijziging een typfout (`1436m`); opgemerkt doordat `docker stats` 1.402GiB toonde in plaats van 1.5GiB, en met `grep mem_limit` bevestigd.
 - **Volgende keer:** enrollmentflow + uitnodigingen (A, stap 7–8), daarna Jellyfin-OIDC (stap 10–13).
 - **Links:** ADR-0006 · tests PRX-01, PRX-03, PVE-01
+
+#### 2026-12-03 – Delmar Ramcic – enrollmentflow `pp-enrollment` (week 9, stap 7–8)
+- **Gedaan:** Flow `pp-enrollment` (Designation Enrollment, geen authenticatie vereist) gebouwd tussen 13:00 en 13:30: invitation stage (*Continue flow without invitation* uit), prompt stage (username, email, password, password_repeat), user write stage (groep `pp-pending-players`) en user login stage. Uitnodigingen zijn single use en kort geldig (`enrollment-lifecycle.md` §3). Finn testte daarna IAM-03 tot en met IAM-05 met `kandidaat1`.
+- **Misliep / geleerd:**
+  1. Accounts uit de flow werden **Internal** in plaats van External (bevinding IAM-03). Opgelost op 2026-12-08 om 10:16: user write stage → User type **External** en `kandidaat1` omgezet (zie IAM-06 precondities).
+  2. De beveiliging van de flow zit in de invitation stage: met *Continue flow without invitation* uit komt niemand binnen zonder geldige, niet-verlopen uitnodiging (IAM-04).
+- **Volgende keer:** cross-test van Jellyfin-SSO (JEL-01 tot en met JEL-06) en IAM-06 samen met Finn.
+- **Links:** `docs/access/enrollment-lifecycle.md` · tests IAM-03, IAM-04, IAM-05
 
 #### 2026-12-03 – Finn – Enrollmenttests (IAM-03, IAM-04, IAM-05)
 - **Gedaan:** registratie met single-use uitnodiging (`kandidaat1` → `pp-pending-players`), vier weigeringsvarianten (hergebruik, verlopen, geen token, gewijzigd token), pending account zonder beheertoegang. Testuitnodigingen achteraf verwijderd.
@@ -153,6 +190,16 @@ Traefik antwoordde nu wel, maar met `504`: de route `join` wees naar `10.20.27.1
 - **Volgende keer:** cross-test door Delmar (JEL-01..06), daarna IAM-06.
 - **Links:** ADR-0007 · tests JEL-01, JEL-02, IAM-05
 
+#### 2026-12-04 – Delmar Ramcic – cross-test Jellyfin-SSO (JEL-01 tot en met JEL-06) en VPN-04
+- **Gedaan:** JEL-01 (Authorization Code flow met PKCE S256 en strikte redirect-URI, afspelen als `t-media`), JEL-02 (`t-player` krijgt "Permission denied": groepsbinding op `pp-media-users`), JEL-03 (Jellyfin-logout beëindigt de Authentik-sessie niet), JEL-04 (deactivatie), JEL-05 (uitval van Authentik: nieuwe SSO-login faalt, bestaande sessie blijft werken) en JEL-06 (audit-events *Login*, *Failed login*, *Application authorized*, *Invitation used*). VPN-04: rij 2 (Authentik weigert de playtester) en de SSH-hertest als playtester met de identiteit in beeld.
+- **Misliep / geleerd:**
+  1. Een gedeactiveerde gebruiker krijgt ook met het juiste wachtwoord `Invalid password`: dezelfde melding als bij een fout wachtwoord, bewust zo (geen account-enumeratie). Het bewijs is dus de status *Active* uit plus een geslaagde login na heractivatie.
+  2. Een bestaande Jellyfin-sessie blijft werken na deactivatie; de devices moeten apart worden ingetrokken (JEL-04, IAM-06, risicoregister R8).
+  3. Screenshots: ook `state` en `code_challenge` in de adresbalk en in de File-kolom van DevTools zwartmaken, niet alleen in het Headers-paneel.
+  4. Het eerste VPN-04-bewijs toonde de identiteit niet. Hertest met `tailscale switch --list` en een controletest naar `edge01:80`, om te bewijzen dat een time-out op SSH niet komt doordat de node offline is (`delmar-1` stond op `idle; offline` in `tailscale status`).
+- **Volgende keer:** IAM-06 samen met Finn (goedkeuring en offboarding).
+- **Links:** tests JEL-01 tot en met JEL-06, VPN-04 · bewijs `docs/evidence/jel-*.png`, `audit-events.png`, `vpn-04-*.png`
+
 #### 2026-12-08 – Finn + Delmar – IAM-06 goedkeuring en offboarding
 - **Gedaan:** volledige levenscyclus van `kandidaat1` (pending → `pp-media-users` → gedeactiveerd) in Authentik en Jellyfin; netwerktoegang van player-test ingetrokken in Tailscale; whitelist-weigering aangetoond (MC-02 rij 3). Taakverdeling: Delmar beheer (Authentik/Jellyfin) + speler, Finn kandidaat + netwerk (Tailscale/whitelist) + bewijs.
 - **Misliep / geleerd:**
@@ -166,6 +213,8 @@ Traefik antwoordde nu wel, maar met `504`: de route `join` wees naar `10.20.27.1
 - **Volgende keer:** screenshots meteen redigeren (e-mailadressen in `tailscale switch --list` en Tailscale-logs, `state` in de statusbalk van de browser).
 - **Links:** IAM-05, IAM-06, MC-02; `docs/access/enrollment-lifecycle.md`; `docs/testing/iam-06-stappenplan.md`
   
+
+**Laag klaar?** ☑ Authentik en Jellyfin-OIDC met groepsbinding (JEL-01, JEL-02) ☑ enrollment: uitnodiging, pending, geen rechten (IAM-03, IAM-04, IAM-05) ☑ goedkeuring en offboarding over vier systemen (IAM-06) ☑ extra: logout, deactivatie, IdP-uitval en audit (JEL-03 tot en met JEL-06)
 
 ## Week 10 – Identity-aware toegang
 
@@ -187,6 +236,15 @@ Traefik antwoordde nu wel, maar met `504`: de route `join` wees naar `10.20.27.1
   3. Check access toont bij een groepsbinding geen reden bij "No" (geen policy die iets meldt): de groep ontbreekt gewoon.
 - **Volgende keer:** A · stap 7–8 (Traefik-middlewares en -routers), daarna IAM-01, IAM-02, MAP-01..03.
 - **Links:** `docs/operations/installation-runbook.md` (forward auth) · configuratiecontroles in `acceptance-tests.md`
+
+#### 2026-12-08 – Delmar Ramcic – stap 7–8: Traefik-middlewares en -routers voor forward auth
+- **Gedaan:** In `edge01/traefik/dynamic/routes.yml` de middlewares `strip-identity` (wist `X-authentik-*` van de client) en `authentik` (forward auth naar `http://10.20.27.102:9000/outpost.goauthentik.io/auth/traefik`, `trustForwardHeader`, vijf headers in `authResponseHeaders`) toegevoegd. Routers `admin` en `map` met `[strip-identity, authentik, secure-headers]` op de entrypoints `lab` en `tailnet`, en per host een outpost-router (`PathPrefix(/outpost.goauthentik.io/)`, `priority: 100`, zonder forward auth) naar de service `authentik`. Service `adminapp` → `10.20.27.102:8083`. De namen `admin.` en `map.` staan in `lab.hosts` en `tailnet.hosts`. Daarna getest: IAM-01 (16:37–16:42), IAM-02 (16:43, spoofing → `302`) en MAP-02 voor `t-player` (16:53).
+- **Misliep / geleerd:**
+  1. De volgorde van middlewares telt: eerst `strip-identity`, dan `authentik`. Zo bereiken alleen headers uit het antwoord van de outpost de backend.
+  2. De outpost-router heeft een hogere prioriteit en **geen** forward-auth-middleware. Anders zou ook het outpostpad zelf weer door forward auth lopen.
+  3. IAM-02 had een voormeting nodig: rechtstreeks naar de adminapp (zonder Traefik) wordt een vervalste header gewoon getoond (`Gebruiker: akadmin`). Het is alleen veilig doordat de backend enkel via edge01 bereikbaar is (PRX-03) én Traefik de headers wist.
+- **Volgende keer:** samen met Finn de overige tests (MAP-01, MAP-03, FAIL-01, JEL-05) en de open BLOCKED- en DEELS-rijen afronden.
+- **Links:** `edge01/traefik/dynamic/routes.yml` · tests IAM-01, IAM-02, MAP-02 · risicoregister R7
 
 #### 2026-12-08 – Finn + Delmar – tests IAM-01, IAM-02, MAP-01..03
 - **Gedaan:** adminapp en kaart getest via de echte routes (Delmar: IAM-01, IAM-02, MAP-02 `t-player`; Finn: MAP-01, MAP-02 `t-media`/`t-pending`, MAP-03).
@@ -236,7 +294,12 @@ Traefik antwoordde nu wel, maar met `504`: de route `join` wees naar `10.20.27.1
 
 | Bron | Waarvoor gebruikt |
 | --- | --- |
-| | |
+| Opdrachttekst (§5.2, §5.3, §6.2 tot en met §6.6, hoofdstuk 9) | grenzen en eisen: labnetwerk, zones, Tailscale, Traefik, Authentik |
+| Docker docs – Install Docker Engine on Debian | `scripts/install-docker.sh`, ADR-0001 |
+| Tailscale-documentatie (subnet routers, tags, ACL-policy) | ADR-0004, `tailscale-policy.md` |
+| Traefik v3-documentatie (entrypoints, file provider, API en dashboard) | ADR-0005 |
+| Officiële Authentik Docker Compose (versie 2026.8) en release notes 2025.10 | ADR-0006 |
+| Internet Archive, collectie `pdcartooncollection` | rechtenvrije testmedia voor Jellyfin |
 
 ## Reflectie
 
