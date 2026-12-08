@@ -108,8 +108,10 @@ Bewijs: `../evidence/SEC-01-nft-edge01.1.png`, `../evidence/SEC-01-nft-edge01.2.
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | 2026-11-19 | `player-test` | `nc -vz -w3 100.111.224.124 22` en `nc -vz -w3 100.103.158.2 22` | time-out | beide `Ncat: TIMEOUT.` | PASS |
 | 2 | 2026-12-08 | `t-media` (Authentik, `pp-media-users`) | `http://admin.pixelpeak.test` openen en inloggen | Authentik weigert | "Permission denied – Request has been denied." (16:37) | PASS (zie IAM-01 rij 1) |
+| 3 | 2026-12-08 | `t-player` (Authentik, `pp-playtesters`) | `http://admin.pixelpeak.test` openen en inloggen | Authentik weigert | "Permission denied – Request has been denied." (17:52) | PASS |
 
 Bewijs rij 1: `../evidence/vpn-04-playtester-ssh.png`
+Bewijs rij 3: `../evidence/week10/sec-02-t-player-admin-denied_1752.png`
 
 ---
 
