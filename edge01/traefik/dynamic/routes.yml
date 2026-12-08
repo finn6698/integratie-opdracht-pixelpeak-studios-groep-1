@@ -5,6 +5,24 @@ http:
         contentTypeNosniff: true
         customFrameOptionsValue: "SAMEORIGIN"
         referrerPolicy: "same-origin"
+    strip-identity:
+      headers:
+        customRequestHeaders:
+          X-authentik-username: ""
+          X-authentik-groups: ""
+          X-authentik-email: ""
+          X-authentik-name: ""
+          X-authentik-uid: ""
+    authentik:
+      forwardAuth:
+        address: "http://10.20.27.102:9000/outpost.goauthentik.io/auth/traefik"
+        trustForwardHeader: true
+        authResponseHeaders:
+          - X-authentik-username
+          - X-authentik-groups
+          - X-authentik-email
+          - X-authentik-name
+          - X-authentik-uid
 
   routers:
     jellyfin:
@@ -26,6 +44,26 @@ http:
       entryPoints: [lab, tailnet]
       middlewares: [secure-headers]
       service: authentik
+    admin:
+      rule: "Host(`admin.pixelpeak.test`)"
+      entryPoints: [lab, tailnet]
+      middlewares: [strip-identity, authentik, secure-headers]
+      service: adminapp
+    admin-outpost:
+      rule: "Host(`admin.pixelpeak.test`) && PathPrefix(`/outpost.goauthentik.io/`)"
+      priority: 100
+      entryPoints: [lab, tailnet]
+      service: authentik
+    map:
+      rule: "Host(`map.pixelpeak.test`)"
+      entryPoints: [lab, tailnet]
+      middlewares: [strip-identity, authentik, secure-headers]
+      service: map
+    map-outpost:
+      rule: "Host(`map.pixelpeak.test`) && PathPrefix(`/outpost.goauthentik.io/`)"
+      priority: 100
+      entryPoints: [lab, tailnet]
+      service: authentik
 
   services:
     jellyfin:
@@ -40,3 +78,6 @@ http:
     authentik:
       loadBalancer:
         servers: [{url: "http://10.20.27.102:9000"}]
+    adminapp:
+      loadBalancer:
+        servers: [{url: "http://10.20.27.102:8083"}]
