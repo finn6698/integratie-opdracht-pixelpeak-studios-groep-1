@@ -13,8 +13,7 @@
 | --- | --- | --- | --- |
 | PVE-01 | VM's samen binnen CPU-, RAM- en diskbudget | DEELS (meting na alle diensten open) | 2026-11-19 |
 | SEC-01 | Guest bereikt geen interne of managementzone | PASS (netwerk); webdeel na week 9 | 2026-11-16 |
-| SEC-02 | Staff of playtester bereikt geen beheerinterface | DEELS (SSH ok; adminapp week 10) | 2026-11-19 |
-| MGT-01 | IT-beheerder bereikt de VM via SSH | PASS | 2026-11-17 |
+| SEC-02 | Staff of playtester bereikt geen beheerinterface | PASS | 2026-12-08 || MGT-01 | IT-beheerder bereikt de VM via SSH | PASS | 2026-11-17 |
 | VPN-01 | media-user bereikt Jellyfin extern via Traefik over Tailscale, nog altijd via Authentik | DEELS (Jellyfin via Traefik ok; Authentik week 9) | 2026-11-19 |
 | VPN-02 | playtester bereikt game01 op TCP/25565 via Tailscale | PASS | 2026-11-19 |
 | VPN-03 | media-only gebruiker bereikt Minecraft niet | PASS | 2026-11-19 |
@@ -31,15 +30,15 @@
 | JEL-04 | extra: deactivatie blokkeert nieuwe login; bestaande Jellyfin-sessie blijft | PASS (devices intrekken: zie IAM-06) | 2026-12-08 |
 | JEL-05 | extra: IdP-uitval: nieuwe login faalt, bestaande sessie werkt | DEELS (break-glass en SSO-herstel open) | 2026-12-04 |
 | JEL-06 | extra: audit-events in Authentik | PASS | 2026-12-04 |
-| IAM-01 | adminapp vereist IT-groep en TOTP | BLOCKED (week 10) | – |
-| IAM-02 | aangeleverde identity-header omzeilt forward auth niet | BLOCKED (week 10; voormeting 2026-12-08) | – |
+| IAM-01 | adminapp vereist IT-groep en TOTP | PASS | 2026-12-08 |
+| IAM-02 | aangeleverde identity-header omzeilt forward auth niet | PASS | 2026-12-08 |
 | IAM-03 | geldige uitnodiging maakt account in `pp-pending-players` | PASS (bevinding: type Internal) | 2026-12-03 |
 | IAM-04 | ongeldige, verlopen of hergebruikte uitnodiging geweigerd | PASS | 2026-12-03 |
-| IAM-05 | pending account krijgt geen rechten | DEELS (rij 1–4 PASS; rij 5 kaart/admin na week 10) | 2026-12-08 |
+| IAM-05 | pending account krijgt geen rechten | DEELS (rij 1–4 PASS; rij 5: kaart PASS, admin nog te tonen) | 2026-12-08 |
 | IAM-06 | goedkeuring en offboarding wijzigen alleen bedoelde rechten | PASS (3 bevindingen, opgelost) | 2026-12-08 |
-| MAP-01 | `pp-map-viewers` ziet de kaart via Traefik | BLOCKED (week 10) | – |
-| MAP-02 | aangemelde gebruiker zonder `pp-map-viewers` geweigerd | BLOCKED (week 10) | – |
-| MAP-03 | kaartbackend niet rechtstreeks bereikbaar, vertrouwt geen identity-header | DEELS (Tailscale-pad ok) | 2026-11-19 |
+| MAP-01 | `pp-map-viewers` ziet de kaart via Traefik | PASS (bevindingen A en B) | 2026-12-08 |
+| MAP-02 | aangemelde gebruiker zonder `pp-map-viewers` geweigerd | PASS | 2026-12-08 |
+| MAP-03 | kaartbackend niet rechtstreeks bereikbaar, vertrouwt geen identity-header | PASS | 2026-12-08 |
 | FAIL-01 | veilig gedrag bij IdP/outpost-uitval; join-pagina blijft werken | BLOCKED (week 10) | – |
 | MC-01 | toegelaten, gewhiteliste playtester kan joinen | PASS | 2026-12-08 |
 | MC-02 | niet-toegelaten externe gebruiker bereikt Minecraft niet; RCON dicht | PASS | 2026-12-08 |
@@ -107,7 +106,7 @@ Bewijs: `../evidence/SEC-01-nft-edge01.1.png`, `../evidence/SEC-01-nft-edge01.2.
 | # | Datum | Identiteit | Actie | Verwacht | Werkelijk | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | 2026-11-19 | `player-test` | `nc -vz -w3 100.111.224.124 22` en `nc -vz -w3 100.103.158.2 22` | time-out | beide `Ncat: TIMEOUT.` | PASS |
-| 2 | – | `media-test` | `admin.pixelpeak.test` openen | Authentik weigert | – | BLOCKED (week 10) |
+| 2 | 2026-12-08 | `t-media` (Authentik, `pp-media-users`) | `http://admin.pixelpeak.test` openen en inloggen | Authentik weigert | "Permission denied – Request has been denied." (16:37) | PASS (zie IAM-01 rij 1) |
 
 Bewijs rij 1: `../evidence/vpn-04-playtester-ssh.png`
 
@@ -512,6 +511,50 @@ Bewijs: `../evidence/audit-events.png`
 
 ---
 
+## MAP-01 – `pp-map-viewers` ziet de kaart via Traefik
+
+- **Datum / uitvoerders:** 2026-12-08 / Finn (en Delmar, 16:58)
+- **Configuratie:** app `pp-map` (proxy provider, forward auth), bindings `pp-map-viewers` en `pp-it-admins`, geen TOTP, token validity `hours=24`. Traefik-router `map` met `strip-identity`, `authentik`, `secure-headers` → `http://10.20.27.103:8081`.
+
+| # | Tijd | Identiteit / pad | Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 16:52 | Finn (browser) | `http://map.pixelpeak.test` | kaartpagina | `403 Forbidden` (`nginx/1.28.3`) | FAIL → bevinding A |
+| 2 | 16:58 | na fix A (Delmar) | idem, na login | kaartpagina | pagina zichtbaar, maar inhoud = kopie van de join-pagina | FAIL → bevinding B |
+| 3 | 17:06 | `t-map` via Tailscale (client-IP 100.71.215.39) | login op `map.pixelpeak.test` | toegestaan | Authentik-event *Application authorized* · Test Map · `pp-map` (17:06:14) | PASS |
+| 4 | 17:09 | idem | kaartpagina | "PixelPeak wereldkaart" | "PixelPeak wereldkaart" (placeholder, geen TOTP gevraagd) | PASS |
+
+Voorcontrole (Finn, 16:35): Check access `pp-map` → `t-map` Yes, `t-admin` Yes.
+
+Bewijs: `../evidence/week10/map-01-viewer-allowed.png` (16:58, vóór fix B), `../evidence/week10/map-01-event-application-authorized-t-map_1706.png`, `../evidence/week10/map-01-viewer-allowed-placeholder_1709.png`, `../evidence/week10/W10_check-access_pp-map_t-map_yes.png`, `../evidence/week10/W10_check-access_pp-map_t-admin_yes.png`
+
+**Bevinding A – 403 door een verouderde bind-mount (16:52–16:57)**
+- Ook rechtstreeks vanaf edge01 gaf de backend `403` → niet Traefik of Authentik, maar de `map`-container.
+- nginx-log: `directory index of "/usr/share/nginx/html/" is forbidden`. Op de host stond `world-map/output/index.html` (1209 bytes, leesbaar), maar in de container was `/usr/share/nginx/html` leeg (`total 0`).
+- `docker inspect map` toonde het juiste bronpad en er is maar één kopie van de repo op game01 → de container hield nog een oude (vervangen) map vast. Op 2026-11-19 gaf de backend nog `200 OK` (MAP-03 rij 2b).
+- Fix: `sudo docker compose up -d --force-recreate map` (alleen de kaart; Minecraft bleef draaien).
+- Les: na git-acties op een bind-mounted map ook ín de container controleren (`docker exec map ls`); een 403 met "directory index forbidden" betekent "geen index gevonden", niet "geen rechten".
+
+**Bevinding B – placeholder was een kopie van de join-pagina (16:58)**
+- `game01/world-map/output/index.html` bevatte de tekst van de uitnodigingspagina ("Word PixelPeak-playtester"). De route werkte, maar de screenshot suggereerde dat `map.` de join-pagina toont.
+- Fix: duidelijke placeholder "PixelPeak wereldkaart" (commit op laptop, `git pull` op game01, geen herstart nodig); hertest rij 4.
+- De echte gerenderde kaart volgt na goedkeuring van de renderer door de docent.
+
+**Interpretatie:** de keten lab/tailnet → Split DNS → Traefik → forward auth → game01 werkt; de kaart vraagt geen TOTP (alleen de adminapp). Een `pp-map-viewers`-gebruiker ziet de kaart, verder niets.
+
+## MAP-02 – Aangemelde gebruiker zonder `pp-map-viewers` wordt geweigerd
+
+| # | Tijd | Identiteit (groep) | Verwacht | Werkelijk | Uitvoerder | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 16:53 | `t-player` (`pp-playtesters`) | "Permission denied" | "Permission denied – Request has been denied." | Delmar | PASS |
+| 2 | 17:13 | `t-media` (`pp-media-users`) | idem | idem | Finn | PASS |
+| 3 | 17:13 | `t-pending` (`pp-pending-players`, External) | idem | idem | Finn | PASS |
+
+Voorcontrole (Finn, 16:36): Check access `pp-map` → `t-player` No.
+
+Bewijs: `../evidence/week10/map-02-unauthorized-denied.png`, `../evidence/week10/map-02-t-media-denied_1713.png`, `../evidence/week10/map-02-t-pending-denied_1713.png`, `../evidence/week10/W10_check-access_pp-map_t-player_no.png`
+
+**Interpretatie:** alle drie kunnen inloggen (authenticatie lukt), maar de groepsbinding van `pp-map` weigert de autorisatie. Inloggen ≠ toegang.
+
 ## MAP-03 – Kaartbackend niet rechtstreeks bereikbaar, vertrouwt geen identity-header
 
 | # | Datum | Bron | Actie | Verwacht | Werkelijk | Status |
@@ -519,11 +562,13 @@ Bewijs: `../evidence/audit-events.png`
 | 1 | 2026-11-19 | `player-test` (Tailscale) | `nc -vz -w3 100.111.224.124 8081` | time-out | `Ncat: TIMEOUT.` | PASS |
 | 2 | 2026-11-19 | laptop (lab) | `nc -vz -w3 10.20.27.103 8081` | time-out | `Ncat: TIMEOUT.` | PASS |
 | 2b | 2026-11-19 | `edge01` (lab) | `curl -sI http://10.20.27.103:8081/` | `200 OK` (`map`-container op `game01` met `index.html`) | `HTTP/1.1 200 OK` (`nginx/1.28.3`, `Content-Length: 1209`) | PASS |
-| 3 | – | laptop | spoofing-curl met `X-authentik-*` op `map.pixelpeak.test` | 302 naar Authentik | – | BLOCKED (week 10) |
+| 3 | 2026-12-08 16:43 | laptop Delmar (lab → Traefik) | spoofing-curl met `X-authentik-username: t-map` en `X-authentik-groups: pp-map-viewers` op `map.pixelpeak.test` | 302 naar Authentik | `HTTP/1.1 302 Found`, `Content-Length: 0` | PASS |
+| 4 | 2026-12-08 17:15 | laptop Finn | `curl -s --max-time 3 http://10.20.27.103:8081; echo "exit=$?"` | time-out | `exit=28` | PASS |
+| 5 | 2026-12-08 17:15 | edge01 | `sudo docker ps --format '{{.Names}}'; sudo ss -tlnp \| grep 8081` | geen kaart op edge01 | alleen `traefik` en `coredns`; geen listener op 8081 | PASS |
 
 Bewijs rij 2b: `../evidence/map-03-game8081.png`
+Bewijs rij 3: `../evidence/week10/iam-02-spoof-map-302.png`
 
----
 
 ## MC-01 – Toegelaten en gewhiteliste playtester kan joinen
 
@@ -598,6 +643,23 @@ Bewijs week 10 (configuratie): `../evidence/week10/W10_check-access_pp-admin_t-a
 
 Bewijs: `../evidence/prx-504-gateway-timeout.png`
 
+## IAM-01 – Adminapp vereist IT-groep en TOTP
+
+- **Datum / uitvoerder:** 2026-12-08 / Delmar
+- **Configuratie:** app `pp-admin` (proxy provider, forward auth), binding `pp-it-admins`, authorization flow `pp-admin-authorization` met TOTP-validatie (`seconds=0`, niet geconfigureerd → registratie afdwingen), token validity `hours=1`. Traefik-router `admin` met `strip-identity`, `authentik`, `secure-headers`.
+
+| # | Tijd | Identiteit | Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 16:37 | `t-media` (geen IT-groep) | `http://admin.pixelpeak.test` → inloggen | geweigerd | "Permission denied – Request has been denied." | PASS |
+| 2 | 16:39 | `t-admin` (`pp-it-admins`, nog geen TOTP-toestel) | idem | gedwongen TOTP te configureren | flow "Bevestig met je authenticator-code" met QR-code en TOTP-veld (QR zwartgemaakt) | PASS |
+| 3 | 16:42 | `t-admin` (na registratie + geldige code) | idem | adminapp toont naam en groepen | `PixelPeak adminapp` · `Gebruiker: Test Admin` · `Groepen: pp-it-admins` | PASS |
+
+Voorcontrole (Finn, 16:34): Check access `pp-admin` → `t-admin` Yes, `t-map` No.
+
+Bewijs: `../evidence/week10/iam-01-media-admin-denied.png`, `../evidence/week10/iam-01-admin-totp-prompt.png` (QR-code en client_id zwartgemaakt), `../evidence/week10/iam-01-admin-adminapp.png`, `../evidence/week10/W10_check-access_pp-admin_t-admin_yes.png`, `../evidence/week10/W10_check-access_pp-admin_t-map_no.png`
+
+**Interpretatie:** drie lagen beslissen apart: Authentik weigert wie niet in `pp-it-admins` zit (rij 1); een IT-admin komt pas binnen na een tweede factor (rij 2–3); de adminapp zelf heeft geen login en toont alleen wat de outpost na een geslaagde controle meestuurt. De seed en QR-code zijn nergens bewaard of gefotografeerd.
+
 ## IAM-02 – Aangeleverde identity-header omzeilt forward auth niet
 
 **Voormeting 2026-12-08 (edge01 → adminapp rechtstreeks, zonder Traefik):**
@@ -607,6 +669,18 @@ PixelPeak adminapp
 Gebruiker: akadmin
 Groepen:
 ```
+
+**Hoofdtest 2026-12-08 (Delmar, laptop via lab → Traefik op edge01):**
+
+| # | Tijd | Actie | Verwacht | Werkelijk | Status |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 16:43:21 | `curl -si -H "Host: admin.pixelpeak.test" -H "X-authentik-username: t-admin" -H "X-authentik-groups: pp-it-admins" http://10.20.27.101/ \| head -10` | 302 naar Authentik, geen inhoud | `HTTP/1.1 302 Found`, `Content-Length: 0` | PASS |
+| 2 | 16:43:23 | idem met `Host: map.pixelpeak.test`, `X-authentik-username: t-map`, `X-authentik-groups: pp-map-viewers` | idem | `HTTP/1.1 302 Found`, `Content-Length: 0` | PASS |
+
+Bewijs: `../evidence/week10/iam-02-spoof-admin-302.png`, `../evidence/week10/iam-02-spoof-map-302.png`
+
+**Interpretatie:** dezelfde vervalste header die de adminapp rechtstreeks blind overnam (voormeting), levert via Traefik niets op: `strip-identity` wist de `X-authentik-*`-headers van de client en forward auth stuurt zonder geldige sessie door naar Authentik. Samen met PRX-03 rij 1c (backend 8083 alleen vanaf edge01) is de spoofing-route dicht.
+
 **Interpretatie:** de adminapp neemt een vervalste identiteitsheader blind over. Dat is alleen aanvaardbaar zolang (1) uitsluitend edge01 de backend bereikt (PRX-03 rij 1c: laptop via lab en tailnet `exit=28`) en (2) Traefik inkomende `X-authentik-*`-headers van clients verwijdert vóór forward auth. Punt 2 wordt in week 10 getest met dezelfde header via `http://admin.pixelpeak.test` (verwacht: doorverwezen naar Authentik, nooit "Gebruiker: akadmin").
 
 ---
@@ -691,7 +765,7 @@ Invitation used · Anonymous user · 2026-12-03 13:34:22 · 100.75.153.112
 | 2 | ingelogd `http://auth.pixelpeak.test/if/admin/` openen | geen toegang tot beheer | doorgestuurd naar `/if/user/#/library` | PASS |
 | 3 | Minecraft via Tailscale | geen netwerktoegang | `kandidaat1` heeft geen tailnet-account en zit niet in `group:mc-players`; zie VPN-03 voor de ACL-weigering | PASS (argument) |
 | 4 | Jellyfin via SSO als `kandidaat1` | Authentik weigert | "Permission denied – Request has been denied" (10:41); authorize-URL toont `response_type=code` + `code_challenge` (PKCE) | PASS (2026-12-08) |
-| 5 | `map.pixelpeak.test`, `admin.pixelpeak.test` | geweigerd | – | BLOCKED (week 10) |
+| 5 | `map.pixelpeak.test` en `admin.pixelpeak.test` als pending gebruiker (`t-pending`, `pp-pending-players`) | geweigerd | kaart: "Permission denied" (2026-12-08 17:13); admin: <nog te tonen> | DEELS |
 
 **Bewijs:**
 - `../evidence/iam-05-dashboard.png`
