@@ -85,7 +85,7 @@ Volgorde: eerst identiteit, dan bestaande sessies, dan netwerk.
 | 4 | Jellyfin | bestaande sessie intrekken: een deactivatie in Authentik stopt een lopende Jellyfin-sessie **niet** | Dashboard → Devices → toestellen van de gebruiker verwijderen; en Dashboard → Users → gebruiker → "Disable this user" |
 | 5 | Tailscale | uit `group:mc-players` halen of de user verwijderen | admin console → Access controls / Users |
 | 6 | Minecraft | `whitelist remove <mc-naam>`, `kick <mc-naam>` en, als de speler operator was, `deop <mc-naam>` (ops omzeilen de whitelist). Daarna de naam ook uit `MC_WHITELIST`/`MC_OPS` in `game01/.env` halen, anders zet een herstart hem terug | game01, `mc-send-to-console` met `--user 1000` |
-| 7 | Controle | nieuwe SSO-login faalt; Jellyfin-sessie werkt niet meer; `nc -vz -w3 100.111.224.124 25565` → time-out; joinen → "not whitelisted" | client |
+| 7 | Controle | nieuwe SSO-login faalt; Jellyfin-sessie werkt niet meer; `nc -vz -w3 100.111.224.124 25565` → time-out; joinen → "not whitelisted"; op game01 `sudo docker exec mc cat /data/ops.json` → `[]` (zie INC-01) | client, game01 |
 | 8 | Loggen | datum, wie, welke stappen; screenshot Authentik-events + Tailscale-configuratielog | `process-log.md` |
  
 ---

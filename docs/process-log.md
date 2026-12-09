@@ -270,6 +270,12 @@ Traefik antwoordde nu wel, maar met `504`: de route `join` wees naar `10.20.27.1
 
 ## Week 11 – Finale integratie
 
+#### 2026-12-09 – Finn – incidentrapport INC-01
+- **Gedaan:** `docs/operations/incident-report.md` geschreven over IAM-06 bevinding B (operator omzeilt de whitelist): symptoom, verwachte werking, hypothesen in ketenvolgorde, logs, root cause (commit `6fceb24`), herstel, postchecks, preventie en opvolging. Commentaar in `game01/compose.yml` en controle van `ops.json` in de offboarding-checklist toegevoegd.
+- **Geleerd:** het incident zat over vijf lagen (ACL, host, deployment, applicatie, proces) en bleef 20 dagen verborgen doordat de ACL het maskeerde.
+- **Volgende keer:** opvolgactie O1 (`OPS` uit compose halen, Delmar).
+- **Links:** INC-01 · IAM-06 · MC-02 rij 3 · risicoregister R6
+
 #### JJJJ-MM-DD – naam – onderwerp
 - **Gedaan:**
 - **Misliep / geleerd:**

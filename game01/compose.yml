@@ -1,5 +1,6 @@
 # game01: Minecraft (host-netwerk) + wereldkaart (nginx, enkel voor edge01)
-# Spelernamen staan in .env (niet in Git): MC_WHITELIST=naam1,naam2  MC_OPS=naam1
+# Spelernamen staan in .env (niet in Git): MC_WHITELIST=naam1,naam2
+# MC_OPS LEEG laten: operators omzeilen de whitelist (INC-01, IAM-06 bevinding B)
 services:
   minecraft:
     image: itzg/minecraft-server:2026.10.1-java21
