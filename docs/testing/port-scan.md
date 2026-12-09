@@ -1,6 +1,6 @@
 # Poortscans – PixelPeak Studios
 
-Laatst bijgewerkt: 2026-12-08
+Laatst bijgewerkt: 2026-12-09
 
 > **Conventies**
 > - Identiteiten staan als pseudoniem (`media-test`, `player-test`, `admin-delmar`, `admin-finn`). Geen echte e-mailadressen in dit bestand.
@@ -9,13 +9,13 @@ Laatst bijgewerkt: 2026-12-08
 
 ## 1. Labsegment (`10.20.0.0/16`)
 
-Uitgevoerd op `2026-12-08` vanaf testlaptop (`ncat` 7.92):
+Uitgevoerd op `2026-12-08` vanaf testlaptop (`ncat` 7.92) en aangevuld met verificatie van poort `25565` op `2026-12-09` vanaf host op het labsegment (`10.20.27.2` op `vmbr0`):
 
 | Doel-VM | IP | Gescande poorten | Werkelijk resultaat | Beoordeling | Status |
 | --- | --- | --- | --- | --- | --- |
 | `edge01` | `10.20.27.101` | `53, 80` | `53` en `80`: `Connected` | CoreDNS (`53`) en Traefik (`80`) bereikbaar | PASS |
 | `media01` | `10.20.27.102` | `22, 5432, 8082, 8083, 8096, 9000` | `22`: `Connected`; `5432`, `8082`, `8083`, `8096`, `9000`: `TIMEOUT` | SSH (`22`) bereikbaar vanaf beheerbron; database (`5432`) en alle backends (`8082`, `8083`, `8096`, `9000`) rechtstreeks geblokkeerd | PASS |
-| `game01` | `10.20.27.103` | `22, 8081, 25565, 25575` | `22`: `Connected`; `8081`, `25565`, `25575`: `TIMEOUT` | SSH (`22`) bereikbaar vanaf beheerbron; kaartbackend (`8081`) en RCON (`25575`) geblokkeerd (`25565` tijdens dit scanmoment eveneens `TIMEOUT`; zie `MC-01`/`MC-02` voor actieve/geblokkeerde tests) | PASS |
+| `game01` | `10.20.27.103` | `22, 8081, 25565, 25575` | `22`: `Connected`; `8081`, `25575`: `TIMEOUT`; `25565`: `succeeded` vanaf `10.20.27.2` (`vmbr0`) op `2026-12-09` (eerder `TIMEOUT` vanaf laptop buiten `10.20.0.0/16` / met NetBird `wt0` en Tailscale uit) | SSH (`22`) bereikbaar vanaf beheerbron; kaartbackend (`8081`) en RCON (`25575`) geblokkeerd; `25565` bereikbaar vanuit `10.20.0.0/16` (`ens18`) conform actieve `nftables`-regel (vastgelegd in `game01/nftables.conf` via O3) | PASS |
 
 ### Ruwe uitvoer labscan (`2026-12-08`, geredigeerd)
 
@@ -37,6 +37,16 @@ Ncat: Connected to 10.20.27.103:22.
 Ncat: TIMEOUT.
 Ncat: TIMEOUT.
 Ncat: TIMEOUT.
+```
+
+### Aanvullende labcheck poort `25565` (`2026-12-09`, vanaf `10.20.27.2` op `vmbr0`)
+
+```text
+root@EnterpriseNetworking:~# ip route get 10.20.27.103
+10.20.27.103 dev vmbr0 src 10.20.27.2 uid 0 
+    cache 
+root@EnterpriseNetworking:~# nc -vz -w3 10.20.27.103 25565
+Connection to 10.20.27.103 25565 port [tcp/*] succeeded!
 ```
 
 ## 2. Tailscale-tailnet (`100.64.0.0/10`)
