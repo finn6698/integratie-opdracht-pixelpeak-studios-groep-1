@@ -105,17 +105,17 @@ Echte waarden staan in lokale `.env`-bestanden op de VM's en in de wachtwoordman
 
 | Week | Mijlpaal | Tag | Status |
 | --- | --- | --- | --- |
-| 1 | baseline en projectcharter | `week-01` | ☐ |
-| 2 | VM- en netwerkbasis | `week-02` | ☐ |
-| 3 | securityarchitectuur | `week-03` | ☐ |
-| 4 | beheer en baselinebeveiliging | `week-04` | ☐ |
-| 5 | VPN-baseline | `week-05` | ☐ |
-| 6 | directe game access | `week-06` | ☐ |
-| 7 | VPN-securityanalyse | `week-07` | ☐ |
-| 8 | diensten via reverse proxy | `week-08` | ☐ |
-| 9 | centrale identiteit | `week-09` | ☐ |
-| 10 | identity-aware toegang | `week-10` | ☐ |
-| 11 | finale integratie | `week-11` | ☐ |
+| 1 | baseline en projectcharter | `week-01` | ☑ |
+| 2 | VM- en netwerkbasis | `week-02` | ☑ |
+| 3 | securityarchitectuur | `week-03` | ☑ |
+| 4 | beheer en baselinebeveiliging | `week-04` | ☑ |
+| 5 | VPN-baseline | `week-05` | ☑ |
+| 6 | directe game access | `week-06` | ☑ |
+| 7 | VPN-securityanalyse | `week-07` | ☑ |
+| 8 | diensten via reverse proxy | `week-08` | ☑ |
+| 9 | centrale identiteit | `week-09` | ☑ |
+| 10 | identity-aware toegang | `week-10` | ☑ |
+| 11 | finale integratie | `week-11` | ☑ |
 | 12 | verdediging | `final` | ☐ |
 
 ## Slotvraag
