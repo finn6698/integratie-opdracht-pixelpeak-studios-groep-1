@@ -95,6 +95,16 @@ Volledige installatie vanaf een lege VM: [docs/operations/installation-runbook.m
 | Waarom deze keuze? | [decisions/](docs/architecture/decisions/) |
 | Wat liep er mis en hoe losten we het op? | [process-log.md](docs/process-log.md), [incident-report.md](docs/operations/incident-report.md) |
 | Welke risico's blijven er? | [risk-register.md](docs/testing/risk-register.md) |
+| Staan er secrets in de history? | [secret-scan.md](docs/testing/secret-scan.md) |
+| Wat is het antwoord op de slotvraag? | [final-answer.md](docs/final-answer.md) |
+| Wie deed wat? | [contributions.md](docs/contributions.md) |
+
+## Voor de beoordeling
+
+- **Proxmox-host:** `10.20.27.2`; VM's `edge01` 10.20.27.101, `media01` 10.20.27.102, `game01` 10.20.27.103.
+- **Namen opzoeken vanaf een labclient:** DNS-server `10.20.27.101` voor het domein `pixelpeak.test`, bv. `sudo resolvectl dns <interface> 10.20.27.101` en `sudo resolvectl domain <interface> ~pixelpeak.test` (zie DNS-01). Daarna werken `http://join.pixelpeak.test`, `jellyfin.`, `auth.`, `admin.` en `map.`.
+- **Accounts:** testgebruikers en groepen staan in de [installatierunbook](docs/operations/installation-runbook.md) (Authentik → Gebruikers), de rechten per groep in [identity-access-matrix.md](docs/access/identity-access-matrix.md). Wachtwoorden staan **niet** in deze repo; die bezorgen we apart.
+- **Startpunten:** [acceptance-tests.md](docs/testing/acceptance-tests.md) (28/28 PASS), [incident-report.md](docs/operations/incident-report.md), [process-log.md](docs/process-log.md), [final-answer.md](docs/final-answer.md).
 
 ## Secrets
 
