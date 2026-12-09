@@ -337,7 +337,7 @@ Traefik antwoordde nu wel, maar met `504`: de route `join` wees naar `10.20.27.1
 - **Geleerd:** door het logboek pas achteraf aan te vullen, moesten details uit commits en testdata gereconstrueerd worden. Een entry van drie regels direct na elke sessie had dat werk bespaard.
 - **Links:** `docs/process-log.md`
 
-**Laag klaar?** ☑ incidentrapport met alle negen onderdelen (INC-01) ☑ procesdossier per laag ☐ 28/28 tests met context en bewijs ☐ bijdragenota's ☐ slotantwoord ☐ secret-scan schoon ☐ Git-tag `week-11`
+**Laag klaar?** ☑ incidentrapport met alle negen onderdelen (INC-01) ☑ procesdossier per laag ☑ 28/28 tests met context en bewijs ☑ bijdragenota's ☑ slotantwoord ☑ secret-scan schoon ☑ Git-tag `week-11`
 
 ## Belangrijkste ontwerpkeuzes
 
