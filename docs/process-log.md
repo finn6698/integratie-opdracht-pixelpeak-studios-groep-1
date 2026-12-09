@@ -1,25 +1,41 @@
 # Procesdossier – PixelPeak Studios
 
+> **Leeswijzer.** Eerst een overzicht per laag: bouwvolgorde, keuzes (ADR), kerncommits, tests en de controle waarmee de laag klaar was. Daarna het logboek per week. Elke sessie-entry volgt hetzelfde schema: gedaan, misliep/geleerd, volgende keer, links. Onderaan staan de ontwerpkeuzes, de bronnen, het AI-gebruik en de reflectie.
+> Entries over week 2–8 zijn op 2026-12-08 en 2026-12-09 achteraf uitgeschreven op basis van de commits, de testresultaten en de documenten in de repo. De data en commits zijn uit Git gehaald.
+
+## Overzicht per laag
+
+| # | Laag | Week | Bouwvolgorde | Keuzes | Kerncommits | Tests | Klaar toen … |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | Repo en charter | 1 | mappenstructuur → `.gitignore`/`.env.example` → resourcebudget → risicoregister → ADR-0001 | ADR-0001 | `53bd603`, `3a2f718`, `fa4fd03`, `ffde540`, `df38473`, `f3c39f5` | – | repo met structuur, geen secrets, budget en risico's op papier |
+| 2 | VM's en netwerk | 2 | 3 VM's → Debian → vast IP /16 + conflictcontrole → listeners → nulmeting | budget (10,5 GB, geen ballooning) | `7082135`, `f1bb99a`, `dc5cec3` | PVE-01 (meting 1) | één vast adres per VM, alleen SSH luistert |
+| 3 | Securityarchitectuur | 3 | zones → trust boundaries → toegangsmatrix (F01–F18) → identity-accessmatrix → ADR | ADR-0002 | `8779ebc`, `40b28d8`, `dce661c`, `d68d795` | test-ID per stroom | elke stroom heeft een enforcement point én een test |
+| 4 | Beheer en host-firewall | 4 | SSH-sleutels + hardening → Docker via script → nftables → poortbinding + prerouting-filter → logging | ADR-0003 | `cbb57a1`, `aa23e29`, `3f70733`, `11508ee`, `c5fbe59`, `d7a30d5` | MGT-01, SEC-01 | MGT-01 en SEC-01 PASS, geen onverwachte listeners na Docker |
+| 5 | VPN (Tailscale) | 5, 7 | allow-all weg → policy + tests → nodes met tags → testidentiteiten → padmetingen → aanscherping | ADR-0004 | `73cf4b0`, `c891f79`, `fe1141a`, `55b422b`, `122775a` | VPN-01..04, MGT-01 (Tailscale) | policy-tests groen, VPN-03/04 PASS, paden verklaard |
+| 6 | Game en DNS | 6 | CoreDNS + Split DNS → Minecraft met limieten → whitelist/RCON uit → persistentie | – | `1652d7b`, `32078b6`, `32079e4`, `6fceb24` | DNS-01, VPN-02, VPN-03, MC-01, MC-02 | DNS-01 PASS, Minecraft alleen voor `group:mc-players` |
+| 7 | Reverse proxy en diensten | 8 | Traefik (2 entrypoints, file provider) → join-pagina → Jellyfin (direct play) → kaartbackend → foutoefening | ADR-0005 | `21cdd3c`, `cb0f950`, `07816a1`, `40b60f5`, `af37d9c`, `bc72391` | PRX-01..03, WEB-01..02, MAP-03, ERR-01 | backends alleen via edge01, 504-pad aangetoond |
+| 8 | Centrale identiteit | 9 | Authentik + PostgreSQL → groepen → enrollment met uitnodiging → Jellyfin-OIDC → lifecycle | ADR-0006, ADR-0007 | `e8d7098`, `5c5c957`, `6d60a57`, `a528f00`, `e6adf95` | IAM-03..06, JEL-01..06, VPN-01 | uitnodiging verplicht, pending zonder rechten, OIDC alleen voor `pp-media-users` |
+| 9 | Identity-aware toegang | 10 | adminapp → proxy providers + bindings → TOTP-flow → Traefik-middlewares → spoofing- en uitvaltests | beslissing token validity `hours=1` (runbook) | `10ce25f`, `a5df8a0`, `fefd21a`, `c5c7a47` | IAM-01, IAM-02, MAP-01..03, FAIL-01, SEC-02 | geen inhoud zonder Authentik, fail closed |
+| 10 | Integratie | 11 | testmatrix → poortscan → incidentrapport → procesdossier → bijdragen → slotvraag | – | `12840e4`, `99034bd` | alle 28 | zie DoD week 11 |
+
+
 ## Week 1 – Baseline en projectcharter
 
-#### 2026-11-11 – Finn Van Peteghem – github repo
-- **Gedaan:**
-    algemene issues aangemaakt, .env.example aangemaakt, algemene repo structuur, 0001-tooling.md gemaakt, 
+#### 2026-11-03 / 2026-11-11 – Finn Van Peteghem – GitHub-repo
+- **Gedaan:** repo en mappenstructuur aangemaakt (2026-11-03), algemene issues, `.env.example`, ADR-0001 (tooling en werkwijze).
 - **Misliep / geleerd:**
-    Wat een tooling.md is en hoe het er uit ziet.
-- **Volgende keer:**
-  scripts/install-docker.sh schrijven; join-pagina (HTML/CSS) lokaal bouwen
-- **Links:** commit … · issue #… · test …
-  /
+  1. De eerste mappenstructuur klopte niet met de opdracht; twee keer teruggedraaid met `git revert` en daarna opnieuw opgebouwd (`4f192d7` → `0d4e424` → `53bd603`). Een revert laat de fout zichtbaar in de history, wat eerlijker is dan een force-push.
+  2. Wat een ADR is en hoe je een keuze met context, alternatieven en gevolgen opschrijft.
+- **Volgende keer:** `scripts/install-docker.sh` schrijven; join-pagina (HTML/CSS) lokaal bouwen.
+- **Links:** `53bd603` (structuur) · `3a2f718` (`.env.example`) · `f3c39f5` (ADR-0001)
 
-  #### 2026-11-11 – Delmar Ramcic – github repo en virtual machines
-- **Gedaan:**
-      overview.md gemaakt, resource-budget.md gemaakt, .gitignore aangemaakt en gemaakt, risk-register.md gemaakt en de 3 vm's aangemaakt op de proxmox vm en debian geinstalleerd op ze alle 3.
-- **Misliep / geleerd:**
-      Hoe ik vm's op een andere vm installeer, opstart en debian op installeers
-- **Volgende keer:**
-      Het netwerk plan opbouwen en de vm's een vast ip met labmasker geven en beginnen aan de securityarchitectuur
-- **Links:** commit … · issue #… · test …
+#### 2026-11-11 – Delmar Ramcic – GitHub-repo en virtuele machines
+- **Gedaan:** `overview.md`, `resource-budget.md`, `.gitignore` en `risk-register.md` gemaakt; de drie VM's in Proxmox aangemaakt en Debian geïnstalleerd.
+- **Misliep / geleerd:** hoe je VM's binnen een (geneste) Proxmox-VM aanmaakt, opstart en Debian installeert.
+- **Volgende keer:** netwerkplan opbouwen, de VM's een vast IP met labmasker geven en beginnen aan de securityarchitectuur.
+- **Links:** `ffde540` (resourcebudget) · `fa4fd03` (`.gitignore`) · `df38473` (risicoregister) · `5f354bb`
+
+**Laag klaar?** ☑ repo met structuur, `.gitignore` en `.env.example` ☑ resourcebudget, risicoregister en ADR-0001 gecommit ☑ rollen in de README (spoor A/B)
 
 ## Week 2 – VM- en netwerkbasis
 
@@ -30,6 +46,11 @@
   2. Na de Debian-installatie stond er nog een DHCP-blok in `/etc/network/interfaces`: de VM had daardoor **twee** adressen (statisch én DHCP-lease). Opgelost door het blok te verwijderen, `dhcpcd` te stoppen, het DHCP-adres te verwijderen met `ip addr del` en te herstarten. Controle: `ip -4 addr show ens18` toont één adres en `ss -tulpn` toont geen `dhcpcd` meer.
 - **Volgende keer:** securityzones uitwerken (ADR, toegangsmatrix), daarna SSH en nftables per VM.
 - **Links:** `docs/network/ip-plan.md` · `proxmox/network-plan.md` · `proxmox/vm-inventory.md` · test PVE-01 (meting 1)
+
+#### 2026-11-12 – Finn Van Peteghem – IP-plan
+- **Gedaan:** `docs/network/ip-plan.md`: labnet `10.20.0.0/16`, gateway `10.20.0.1`, het groepsblok `10.20.27.100–109` met de vaste adressen en reserves, plus de Tailscale-kolommen (ingevuld in week 5).
+- **Misliep / geleerd:** het IP-plan is de enige bron van waarheid; netwerkplan, inventaris en firewallregels verwijzen ernaar in plaats van adressen te herhalen.
+- **Links:** `7082135` · `docs/network/ip-plan.md`
 
 **Laag klaar?** ☑ drie VM's met één vast adres uit het groepsblok ☑ conflictcontrole gedaan ☑ listeners en nulmeting vastgelegd
 
@@ -43,6 +64,11 @@
   3. Meer enforcement points betekent meer kans op een configuratiefout. Daarom krijgt elke regel een test-ID en zijn negatieve tests verplicht na elke wijziging.
 - **Volgende keer:** SSH-hardening en nftables op de drie VM's, daarna testen (SEC-01, MGT-01).
 - **Links:** ADR-0002 · `docs/network/zones-access-matrix.md` · `docs/architecture/trust-boundaries.md` · tests SEC-01, SEC-02, MGT-01
+
+#### 2026-11-12 – Finn Van Peteghem – identity-accessmatrix en ADR-0002
+- **Gedaan:** `identity-access-matrix.md` (welke rol welke dienst mag gebruiken, en welk systeem dat afdwingt) en de tekst van ADR-0002 uitgeschreven op basis van de zones van Delmar.
+- **Misliep / geleerd:** netwerktoegang, authenticatie en autorisatie zijn drie aparte vragen (dit werd het kernidee in de README): wie de server kan bereiken, mag nog niet aanmelden, en wie kan aanmelden, mag nog niet elke dienst gebruiken.
+- **Links:** `dce661c` · `d68d795` · ADR-0002
 
 **Laag klaar?** ☑ zones en enforcement points vastgelegd (ADR-0002) ☑ toegangsmatrix met test-ID's ☑ trust boundaries getekend
 
@@ -64,6 +90,13 @@
 - **Volgende keer:** Tailscale op de drie VM's, met tags en een policy met deny by omission.
 - **Links:** ADR-0002 · `docs/access/reverse-proxy.md` · risicoregister R3 · tests SEC-01 (rij 4–5) · bewijs `SEC-01-docker-prerouting1.png`, `SEC-01-docker-prerouting2.png`, `SEC-01-nft-*.png`
 
+#### 2026-11-12 / 2026-11-16 – Finn Van Peteghem – Docker-script, logging en poortbinding
+- **Gedaan:** `scripts/install-docker.sh`: Docker Engine + Compose v2 uit de officiële Docker-apt-repository, met controles (root, Debian) en `set -euo pipefail`, op de drie VM's gebruikt. `scripts/docker-daemon.json`: logrotatie (`json-file`, 10 MB × 3 bestanden) zodat logs een kleine VM-schijf niet volschrijven. Loggingafspraken in de runbook. Afspraak poortbinding in `docs/access/reverse-proxy.md`: backends altijd aan het labadres van de VM, nooit `0.0.0.0`, PostgreSQL zonder `ports:`.
+- **Misliep / geleerd:**
+  1. Het script was na de eerste commit niet uitvoerbaar; Git bewaart de execute-bit, dus apart rechtgezet (`606d589`).
+  2. Poortbinding en firewall zijn twee lagen voor hetzelfde doel: valt er één weg, dan houdt de andere stand.
+- **Links:** `3f70733`, `606d589` (script) · `d7a30d5` (daemon.json) · `4c5e0d7` (runbook logging) · `c5fbe59` (poortbinding) · ADR-0001
+
 **Laag klaar?** ☑ SSH alleen met sleutel en groep (MGT-01) ☑ nftables `policy drop` op alle drie de VM's ☑ backends alleen via edge01 (SEC-01) ☑ na Docker geen onverwachte listeners (`vm-inventory.md`)
 
 ## Week 5 – VPN-baseline
@@ -76,6 +109,11 @@
   3. Getagde nodes hebben geen key-expiry. Daarom per VM een eigen kortlevende auth key en de key nooit bewaren.
 - **Volgende keer:** Minecraft op game01 met whitelist (week 6), daarna de VPN-securityanalyse.
 - **Links:** ADR-0004 · `docs/access/tailscale-policy.md` · `edge01/dns/` · tests MGT-01 (Tailscale), DNS-01, VPN-03, VPN-04
+
+#### 2026-11-17 – Finn Van Peteghem – testidentiteiten en MGT-01 via Tailscale
+- **Gedaan:** testidentiteiten `media-test` en `player-test` in de policy en als profiel op de laptop (`tailscale switch`); MGT-01 via Tailscale als `admin-finn` (`ssh ppadmin@100.103.158.2` lukt).
+- **Misliep / geleerd:** een test met een Tailscale-identiteit bewijst pas iets als de identiteit mee in beeld staat (`tailscale switch --list`). Dat werd een vaste regel voor het bewijs.
+- **Links:** `c891f79` · `docs/access/tailscale-policy.md` · test MGT-01
 
 **Laag klaar?** ☑ drie getagde nodes zonder subnetrouter ☑ policy met deny by omission en policy-tests ☑ Split DNS via lab en tailnet (DNS-01)
 
@@ -90,6 +128,12 @@
   4. Het testaccount heeft geen Minecraft-licentie. De echte join-test is met een eigen account gedaan dat tijdelijk in `group:mc-players` zat (zie het wijzigingslog in `tailscale-policy.md`).
 - **Volgende keer:** padmetingen en de zichtbaarheidstabel voor de VPN-securityanalyse.
 - **Links:** `game01/compose.yml` · `docs/access/tailscale-policy.md` (wijzigingslog) · tests MC-01, MC-02, VPN-02, PVE-01 (meting 2)
+
+#### 2026-11-17 – Finn Van Peteghem – CoreDNS en Split DNS
+- **Gedaan:** CoreDNS 1.14.7 op edge01 (host-netwerk, read-only config): twee serverblokken voor `pixelpeak.test`, één gebonden op het labadres met `lab.hosts` en één op het tailnet-adres met `tailnet.hosts`. Zo geeft dezelfde naam per ingang het juiste adres (de Split DNS-instelling in de Tailscale-console: zie de entry van Delmar in week 5).
+- **Misliep / geleerd:**
+  1. **`corefile` vs. `Corefile`.** Het configbestand heette eerst `corefile` (`75efc51`). De container start met `-conf /etc/coredns/Corefile` en Linux is hoofdlettergevoelig, dus CoreDNS vond zijn configuratie niet. Hernoemd naar `Corefile` (`32078b6`). Les: bij een container die niet start eerst `docker compose logs <dienst>` lezen, en bestandsnamen exact overnemen uit de documentatie.
+- **Links:** `1652d7b`, `521c4e4`, `8fc34c6`, `9315557`, `75efc51` → `32078b6` · `edge01/dns/` · test DNS-01
 
 **Laag klaar?** ☑ directe toegang via het lab (MC-01 rij 1) en via Tailscale (VPN-02) ☑ whitelist en `online-mode` aan ☑ RCON dicht ☑ wereld blijft behouden na herstart
 
@@ -106,6 +150,11 @@
 - **Volgende keer:** Traefik en de webdiensten via de reverse proxy (week 8).
 - **Links:** ADR-0004 · `docs/access/tailscale-policy.md` (§3, §5, §6) · tests VPN-01 tot en met VPN-04
 
+#### 2026-11-19 – Finn Van Peteghem – padmeting locatie 2 en ADR-0004
+- **Gedaan:** padmeting vanaf een iPhone-hotspot met NetBird (`tailscale netcheck`, `tailscale ping`): moeilijke NAT (`MappingVariesByDestIP: true`), eerst DERP en daarna een direct pad via het labadres. ADR-0004 uitgeschreven (eigen getagde node per VM, geen subnetrouter).
+- **Misliep / geleerd:** NetBird stond nog aan, waardoor het "directe" pad eigenlijk via de labadressen in de NetBird-tunnel liep. Een meting zonder NetBird (alleen DERP verwacht) staat nog open in `tailscale-policy.md` §5.
+- **Links:** `55b422b`, `3deb3bd` (ADR-nummer gecorrigeerd) · `docs/access/tailscale-policy.md` §5 · ADR-0004
+
 **Laag klaar?** ☑ padmetingen op twee locaties met verklaring ☑ zichtbaarheidstabel ☑ geen subnetrouter (ADR-0004)
 
 ## Week 8 – Diensten via reverse proxy
@@ -118,7 +167,14 @@
 - **Volgende keer:** Authentik-enrollmentflow en uitnodigingen (week 9, stap 7–8).
 - **Links:** ADR-0005 · `game01/compose.yml` · `game01/nftables.conf` · tests MAP-03 (rij 1–2b), ERR-01, PRX-03 · bewijs `prx-504-gateway-timeout.png`, `map-03-game8081.png`
 
-  #### 2026-11-19 – Finn – Traefik op edge01: time-out, daarna 504
+#### 2026-11-19 – Finn Van Peteghem – Traefik, join-pagina en Jellyfin
+- **Gedaan:** Traefik v3 op edge01 in host-modus met file provider (ADR-0005): entrypoints `lab` (10.20.27.101:80), `tailnet` (100.66.30.11:80) en `internal` (127.0.0.1:8080, dashboard alleen via SSH-tunnel), accesslog en `secure-headers`. Op media01 de join-pagina (nginx, read-only) en Jellyfin met media read-only, beide gebonden aan `10.20.27.102`. Rechtenvrije testmedia uit de Internet Archive.
+- **Misliep / geleerd:**
+  1. Traefik antwoordde eerst niet (YAML-fout in `compose.yml`, zie de entry hieronder).
+  2. Het eerste afspeelbestand werd **getranscodeerd** ("bitrate exceeds the limit"): via Traefik zag Jellyfin elke client als extern. Opgelost met Traefik als *known proxy* (10.20.27.101) en lab + Tailscale als *LAN networks*; daarna direct play (JEL-01 rij 1a → 1b).
+- **Links:** `21cdd3c` (ADR-0005) · `cb0f950`, `3b51ede`, `042cde0`, `07816a1`, `825da7c` (Traefik) · `40b60f5` (Jellyfin + join) · tests PRX-01, PRX-02, WEB-01, WEB-02, JEL-01 (rij 1)
+
+#### 2026-11-19 – Finn – Traefik op edge01: time-out, daarna 504
 
 **Symptoom**
 `curl -v -H "Host: join.pixelpeak.test" http://10.20.27.101/` vanaf de laptop bleef hangen bij
@@ -276,13 +332,12 @@ Traefik antwoordde nu wel, maar met `504`: de route `join` wees naar `10.20.27.1
 - **Volgende keer:** opvolgactie O1 (`OPS` uit compose halen, Delmar).
 - **Links:** INC-01 · IAM-06 · MC-02 rij 3 · risicoregister R6
 
-#### JJJJ-MM-DD – naam – onderwerp
-- **Gedaan:**
-- **Misliep / geleerd:**
-- **Volgende keer:**
-- **Links:** commit … · issue #… · test …
+#### 2026-12-09 – Finn – procesdossier afgewerkt
+- **Gedaan:** overzicht per laag toegevoegd (bouwvolgorde, ADR, kerncommits, tests, klaar-controle), week 1 opgeschoond, eigen entries voor week 2–8 aangevuld met commits, bronnenlijst uitgebreid, AI-gebruik en reflectie toegevoegd.
+- **Geleerd:** door het logboek pas achteraf aan te vullen, moesten details uit commits en testdata gereconstrueerd worden. Een entry van drie regels direct na elke sessie had dat werk bespaard.
+- **Links:** `docs/process-log.md`
 
-**Laag klaar?** ☐ … ☐ …
+**Laag klaar?** ☑ incidentrapport met alle negen onderdelen (INC-01) ☑ procesdossier per laag ☐ 28/28 tests met context en bewijs ☐ bijdragenota's ☐ slotantwoord ☐ secret-scan schoon ☐ Git-tag `week-11`
 
 ## Belangrijkste ontwerpkeuzes
 
@@ -306,9 +361,36 @@ Traefik antwoordde nu wel, maar met `504`: de route `join` wees naar `10.20.27.1
 | Traefik v3-documentatie (entrypoints, file provider, API en dashboard) | ADR-0005 |
 | Officiële Authentik Docker Compose (versie 2026.8) en release notes 2025.10 | ADR-0006 |
 | Internet Archive, collectie `pdcartooncollection` | rechtenvrije testmedia voor Jellyfin |
+| nftables-wiki (netfilter.org) en Docker docs "Packet filtering and firewalls" | prerouting-chain met prioriteit -150 vóór Docker-DNAT (R3, SEC-01) |
+| OpenSSH-manpage `sshd_config` | SSH-hardening, controle met `sshd -T` (ADR-0003, MGT-01) |
+| Tailscale-documentatie (policy-`tests`, Split DNS, `tailscale netcheck`, DERP) | policy-tests, Split DNS, padmetingen (`tailscale-policy.md` §5) |
+| CoreDNS-documentatie (plugins `bind`, `hosts`, `log`) | Split-horizon DNS op edge01 |
+| Documentatie `itzg/minecraft-server` en Minecraft-wiki (`server.properties`, whitelist, operators) | Minecraft-config, RCON uit, gedrag van ops bij de whitelist (INC-01) |
+| Jellyfin-documentatie (networking, known proxies) | direct play via Traefik (JEL-01) |
+| GitHub-repository van de SSO-plugin (K0lin-fork) | installatie en configuratie OIDC-plugin (ADR-0007) |
+| Authentik-documentatie (enrollment, invitations, OAuth2-provider, proxy provider/forward auth, Traefik-integratie, authenticator validation stage) | week 9–10: enrollment, Jellyfin-OIDC, forward auth, TOTP |
+| Claude (Anthropic), AI-assistent | zie "AI-gebruik" hieronder |
+
+## AI-gebruik
+
+We gebruikten Claude (Anthropic) als hulpmiddel bij:
+- **Stappenplannen en commando's** per week (wat op welke machine uitvoeren), daarna door ons zelf uitgevoerd op de VM's en in de consoles.
+- **Foutzoeken:** meedenken over hypothesen in ketenvolgorde (bv. Jellyfin-discovery-404, kaart-403, INC-01).
+- **Documentatie:** omzetten van onze terminaloutput en screenshots naar testtabellen, runbook en procesdossier; controle van de repo (bewijslinks, tabellen, regeleinden, secrets) met `scripts/check-repo.sh`; redigeren van screenshots.
+
+Afspraken: wachtwoorden, tokens, uitnodigingslinks en TOTP-gegevens zijn nooit met de AI gedeeld. Elke test is door ons uitgevoerd; de resultaten in dit dossier komen uit onze eigen output en screenshots. Voorstellen zijn nagekeken voor ze in Git kwamen, en waar de AI fout zat (bv. een verkeerd ADR-nummer, een kapotte tabel, verkeerd geplaatste redactie op een screenshot), is dat gecorrigeerd.
 
 ## Reflectie
 
+> Ontwerp door Finn, nog na te lezen en aan te vullen door Delmar.
+
 - **Wat ging goed:**
+  - Elke laag eerst bouwen en dan pas de volgende: fouten bleven klein en lokaal, en de negatieve tests van de vorige laag konden telkens opnieuw gedraaid worden.
+  - Testen buiten het eigen spoor (cross-tests): Delmar testte Jellyfin-SSO, Finn de Minecraft-whitelist. Zo kwamen fouten boven die de bouwer zelf niet zag (bevindingen IAM-03 en IAM-06).
+  - Policy-tests in Tailscale en `check-repo.sh` dwongen bewuste wijzigingen af en vingen fouten op vóór ze live of in Git stonden.
 - **Wat zouden we anders doen:**
-- **Grootste les:**
+  - Het procesdossier direct na elke sessie bijhouden: week 2–8 moesten achteraf gereconstrueerd worden.
+  - Elke negatieve test volledig uitvoeren, met de echte poging en de foutmelding als bewijs. MC-02 rij 3 bleef in november bij de voorbereiding en daardoor zat INC-01 20 dagen in de omgeving.
+  - Screenshots meteen redigeren en de bestanden meteen bewaren: een deel van het bewijs van week 9 moest opnieuw gemaakt worden.
+  - `git pull` vóór elk werk en nooit committen vanaf een VM (`a5df8a0` kwam van `ppadmin`).
+- **Grootste les:** defense in depth werkt alleen als je elke laag apart test terwijl de andere openstaat. Netwerk (Tailscale, nftables), proxy (Traefik), identiteit (Authentik) en applicatie (whitelist, Jellyfin-sessies) beschermen elk iets anders, en een fout in één laag blijft onzichtbaar zolang een andere laag het afdekt.
