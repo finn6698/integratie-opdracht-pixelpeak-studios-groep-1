@@ -382,8 +382,6 @@ Afspraken: wachtwoorden, tokens, uitnodigingslinks en TOTP-gegevens zijn nooit m
 
 ## Reflectie
 
-> Ontwerp door Finn, nog na te lezen en aan te vullen door Delmar.
-
 - **Wat ging goed:**
   - Elke laag eerst bouwen en dan pas de volgende: fouten bleven klein en lokaal, en de negatieve tests van de vorige laag konden telkens opnieuw gedraaid worden.
   - Testen buiten het eigen spoor (cross-tests): Delmar testte Jellyfin-SSO, Finn de Minecraft-whitelist. Zo kwamen fouten boven die de bouwer zelf niet zag (bevindingen IAM-03 en IAM-06).
